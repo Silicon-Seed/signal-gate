@@ -120,8 +120,10 @@ export function parseCommand(input: string): Command | null {
   for (const [pattern, route] of patterns) {
     const found = pattern.exec(text);
     if (!found) continue;
-    const target = found[1].replace(/^(含有?|包含)/, '').replace(/[“”"「」]/g, '').trim();
-    if (!target || target.length > 20) return null;
+    const target = found[1].replace(/^(含有?|包含)/, '').replace(/[“”"「」]/g, '')
+      .replace(/都$/, '').replace(/的(事|消息|通知|东西)$/, '').replace(/都$/, '').trim();
+    // 只接干净的单个对象；带“和、或”或整个分句的交给模型理解
+    if (!target || target.length > 10 || /[，,、和或与跟的]/.test(target)) return null;
     return SOURCES[target] ? { type: 'add', route, source: SOURCES[target] } : { type: 'add', route, keyword: target };
   }
   return null;

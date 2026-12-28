@@ -15,7 +15,7 @@ const ROUTES = ['now', 'digest', 'log', 'ignore'];
 export function looksLikeRule(text: string): boolean {
   if (/[?？吗呢]\s*$/.test(text.trim())) return false;
   return /(提醒|通知|打扰|汇总|告诉我|忽略|静音|屏蔽|别管|不用管|叫我|喊我)/.test(text)
-    && /(以后|别|不要|不用|只要|只有|如果|要是|凡是|从现在|以后都|一律|都|就)/.test(text);
+    && /(以后|别|不要|不用|只要|只有|如果|要是|凡是|从现在|一律|一定|马上|立刻|立即|晚点|都|就)/.test(text);
 }
 
 export function ruleMessages(text: string): Message[] {
@@ -26,6 +26,7 @@ export function ruleMessages(text: string): Message[] {
 route：now=马上提醒，digest=晚点汇总，ignore=不要打扰。
 keyword：消息里会原样出现的短词（人名、事物），没有就留空。一句话提到几个对象就写几条。
 source：只在用户指明渠道时填 mail（邮件）、im（聊天消息、群消息）、calendar（日历），否则留空。
+“不用管、别管”就是 ignore。“晚点说就行，不要马上提醒”这类后半句只是补充说明，不要另写一条。
 keyword 和 source 至少填一个。如果这句话不是在定规则，输出 {"rules":[]}。`,
     },
     { role: 'user', content: text },

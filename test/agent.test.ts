@@ -175,3 +175,10 @@ test('汇总：少的直接列，多的让模型归纳，出错也不丢', async
   for (let i = 0; i < 5; i++) broken.ingest(msg(`周报${i}`, `b${i}`));
   assert.match((await broken.summarize())!, /周报4/);
 });
+
+test('固定句式只接单个对象，复杂说法交给模型', () => {
+  assert.deepEqual(parseCommand('日历的事都要马上提醒我'), { type: 'add', route: 'now', source: 'notify.calendar' });
+  assert.equal(parseCommand('房东和物业的消息都要立刻通知我'), null);
+  assert.ok(looksLikeRule('房东和物业的消息都要立刻通知我'));
+  assert.ok(looksLikeRule('孩子学校发来的一定要马上喊我'));
+});
