@@ -5,12 +5,19 @@ import type { Message } from './model.ts';
 export const ROUTES = ['now', 'digest', 'log', 'ignore'] as const;
 export type Route = (typeof ROUTES)[number];
 
-export const PROFILE = `你是常驻在用户电脑上的个人助理。用户是一名上班族，白天办公，家里有宠物和几个传感器。
+export const PERSONA = '用户是一名上班族，白天办公，家里有宠物和几个传感器。';
+
+/** 系统提示的开头。persona 是对用户的描述，换人只换这一句，分类标准不变 */
+export function profileOf(persona: string): string {
+  return `你是常驻在用户电脑上的个人助理。${persona.trim()}
 分类标准：
 now=立刻提醒：人身或财产安全、有人正在等用户、几小时内到期且错过有损失；几分钟或几小时内就开始的会议和到点的截止也算；
 digest=晚点汇总：和用户有关但不急，例如账单、版本更新、不急的邀约；
 log=只记录：传感器和电脑状态的常规读数；
 ignore=忽略：广告、闲聊、重复内容。`;
+}
+
+export const PROFILE = profileOf(PERSONA);
 
 export function describe(e: SignalEvent): string {
   return `${e.source} ${e.kind} ${e.value ?? ''}${e.unit}`;
@@ -22,9 +29,9 @@ export function recentContext(recent: SignalEvent[]): string {
   return '最近的信号：\n' + recent.slice(-20).map((e) => `- ${describe(e)}`).join('\n');
 }
 
-export function decisionMessages(e: SignalEvent, recent: SignalEvent[] = []): Message[] {
+export function decisionMessages(e: SignalEvent, recent: SignalEvent[] = [], profile = PROFILE): Message[] {
   return [
-    { role: 'system', content: `${PROFILE}\n只输出 JSON：{"route":"now|digest|log|ignore","reason":"不超过20字"}` },
+    { role: 'system', content: `${profile}\n只输出 JSON：{"route":"now|digest|log|ignore","reason":"不超过20字"}` },
     { role: 'user', content: `${recentContext(recent)}\n\n现在这一条：${describe(e)}` },
   ];
 }
@@ -41,34 +48,34 @@ export function batchList(events: SignalEvent[]): string {
   return out.join('\n');
 }
 
-export function batchMessages(events: SignalEvent[], rulesText = ''): Message[] {
+export function batchMessages(events: SignalEvent[], rulesText = '', profile = PROFILE): Message[] {
   return [
     {
       role: 'system',
-      content: `${PROFILE}${rulesText ? `\n用户定的规则：\n${rulesText}` : ''}
+      content: `${profile}${rulesText ? `\n用户定的规则：\n${rulesText}` : ''}
 下面是编号的一批信号。只输出 JSON，列出要立刻提醒和要汇总的编号，其余视为忽略：{"now":[],"digest":[]}`,
     },
     { role: 'user', content: batchList(events) },
   ];
 }
 
-export function imageMessages(e: SignalEvent, dataUrl: string): Message[] {
+export function imageMessages(e: SignalEvent, dataUrl: string, profile = PROFILE): Message[] {
   return [
-    { role: 'system', content: `${PROFILE}\n看这张摄像头画面，只输出 JSON：{"summary":"画面里是什么，不超过30字","route":"now|digest|log|ignore"}` },
+    { role: 'system', content: `${profile}\n看这张摄像头画面，只输出 JSON：{"summary":"画面里是什么，不超过30字","route":"now|digest|log|ignore"}` },
     { role: 'user', content: [{ type: 'text', text: `来自 ${e.source} 的画面` }, { type: 'image_url', image_url: { url: dataUrl } }] },
   ];
 }
 
-export function digestMessages(events: SignalEvent[]): Message[] {
+export function digestMessages(events: SignalEvent[], profile = PROFILE): Message[] {
   return [
-    { role: 'system', content: `${PROFILE}\n下面是攒下的不急的事。按类别归纳成不超过5条的短清单，不要漏掉任何人和时间，不要编造。` },
+    { role: 'system', content: `${profile}\n下面是攒下的不急的事。按类别归纳成不超过5条的短清单，不要漏掉任何人和时间，不要编造。` },
     { role: 'user', content: batchList(events) },
   ];
 }
 
-export function chatMessages(question: string, context: string): Message[] {
+export function chatMessages(question: string, context: string, profile = PROFILE): Message[] {
   return [
-    { role: 'system', content: `${PROFILE}\n回答用户的问题，简短。\n${context}` },
+    { role: 'system', content: `${profile}\n回答用户的问题，简短。${context ? `\n${context}` : ''}` },
     { role: 'user', content: question },
   ];
 }

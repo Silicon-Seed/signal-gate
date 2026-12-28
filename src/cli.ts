@@ -1,4 +1,5 @@
 // 用法：node src/cli.ts [--model fake|openai] [--port 8787] [--host 127.0.0.1] [--macos] [--serial /dev/cu.xxx] [--notify]
+//       [--profile 描述用户的文本文件] [--context none|flat|recent|ledger|incremental]
 // openai 模式读环境变量：MODEL_BASE_URL、MODEL_NAME、MODEL_API_KEY
 import { execFile } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -8,7 +9,8 @@ import { serve } from './adapters/http.ts';
 import { watchMac } from './adapters/macos.ts';
 import { watchSerial } from './adapters/serial.ts';
 import { Agent, type Decision } from './agent.ts';
-import { describe } from './decide.ts';
+import { STRATEGIES, type Strategy } from './context.ts';
+import { describe, PERSONA, profileOf } from './decide.ts';
 import { FakeModel, OpenAIModel, type Model } from './model.ts';
 import { Outbox } from './outbox.ts';
 import { inQuietHours } from './rules.ts';
@@ -24,6 +26,8 @@ const { values } = parseArgs({
     macos: { type: 'boolean', default: false },
     serial: { type: 'string' },
     notify: { type: 'boolean', default: false },
+    profile: { type: 'string' }, // 不给就用默认的上班族
+    context: { type: 'string', default: 'recent' },
     'digest-minutes': { type: 'string', default: '30' }, // 0 表示不主动汇总
   },
 });
@@ -38,9 +42,14 @@ if (values.model === 'openai') {
   console.log('用的是假模型：只能看流程，它不会判断内容。加 --model openai 接真模型。');
 }
 
+const context = values.context as Strategy;
+if (!STRATEGIES.includes(context)) throw new Error(`--context 只能是 ${STRATEGIES.join('、')}`);
+const persona = values.profile ? readFileSync(values.profile, 'utf8').trim() : PERSONA;
+if (!persona) throw new Error('--profile 文件是空的');
+
 mkdirSync(values.data, { recursive: true, mode: 0o700 });
 const store = new Store(`${values.data}/events.db`);
-const agent = new Agent(model, { concurrency: values.concurrency === '2' ? 2 : 1 }, store);
+const agent = new Agent(model, { concurrency: values.concurrency === '2' ? 2 : 1, context, profile: profileOf(persona) }, store);
 const rulesFile = `${values.data}/rules.json`;
 try {
   agent.rules.load(JSON.parse(readFileSync(rulesFile, 'utf8')));

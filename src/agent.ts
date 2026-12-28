@@ -1,5 +1,6 @@
 // 事件先本地过滤，剩下的攒批交给模型；聊天永远优先。
-import { batchMessages, chatMessages, describe, digestMessages, imageMessages, parseBatch, parseRoute, type Route } from './decide.ts';
+import { createContext, type ContextBuilder, type Strategy } from './context.ts';
+import { batchMessages, chatMessages, describe, digestMessages, imageMessages, parseBatch, parseRoute, PROFILE, type Route } from './decide.ts';
 import type { SignalEvent } from './event.ts';
 import { textOf, type Message, type Model, type Reply } from './model.ts';
 import { looksLikeRule, parseDrafts, ruleMessages } from './nlrules.ts';
@@ -14,6 +15,8 @@ export interface Options {
   dedupeWindowMs: number; // 0 表示不去重
   localTriage: boolean; // 常规读数不问模型
   chatPriority: boolean;
+  context: Strategy; // 聊天时背景怎么整理，见 context.ts
+  profile: string; // 系统提示开头，见 decide.ts 的 profileOf
 }
 
 const BUSY_BATCH = 3;
@@ -28,6 +31,8 @@ export const DEFAULTS: Options = {
   dedupeWindowMs: 60_000,
   localTriage: true,
   chatPriority: true,
+  context: 'recent',
+  profile: PROFILE,
 };
 
 export interface Decision {
@@ -73,6 +78,7 @@ export class Agent {
   hour: () => number = () => new Date().getHours();
 
   private options: Options;
+  private memory: ContextBuilder;
   private model: Model;
   private store: Store | null;
   private buffer: Waiting[] = [];
@@ -93,6 +99,7 @@ export class Agent {
   constructor(model: Model, options: Partial<Options> = {}, store: Store | null = null) {
     this.model = model;
     this.options = { ...DEFAULTS, ...options };
+    this.memory = createContext(this.options.context);
     this.store = store;
     this.undigested = store?.held() ?? [];
     // 上次没处理完的接着处理。放到下一拍，等调用方装好规则和回调
@@ -151,7 +158,7 @@ export class Agent {
       text = plain(); // 条目少直接列，不花模型调用
     } else {
       try {
-        text = (await this.ask(digestMessages(items), 300)).text.trim() || plain();
+        text = (await this.ask(digestMessages(items, this.options.profile), 300)).text.trim() || plain();
       } catch {
         text = plain();
       }
@@ -192,7 +199,7 @@ export class Agent {
         return { text: `我理解成：\n${lines.join('\n')}\n不对的话说“撤销”。`, firstTokenMs: ms, totalMs: ms };
       }
     }
-    const reply = await this.ask(chatMessages(question, this.context()), 200);
+    const reply = await this.ask(chatMessages(question, this.memory.build(this.buffer.map((w) => w.event)), this.options.profile), 200);
     return { text: reply.text, firstTokenMs: reply.firstTokenMs, totalMs: performance.now() - asked };
   }
 
@@ -250,6 +257,7 @@ export class Agent {
     }
     const decision = { event: item.event, route, reason, latencyMs: performance.now() - item.arrived };
     this.decisions.push(decision);
+    this.memory.add({ event: item.event, route, time: Date.parse(item.event.ts) });
     if (this.decisions.length > MAX_KEPT) this.decisions.splice(0, this.decisions.length - MAX_KEPT);
     if (route === 'digest') {
       this.undigested.push(item.event);
@@ -308,7 +316,7 @@ export class Agent {
     const stop = new AbortController();
     // 被打断过一次的批次不能再打断，免得一直轮不到
     this.background = { stop, preemptible: !this.preempted };
-    const messages = batchMessages(batch.map((w) => w.event), this.rules.asText());
+    const messages = batchMessages(batch.map((w) => w.event), this.rules.asText(), this.options.profile);
     try {
       let result = null;
       for (let attempt = 0; attempt < 2 && !result; attempt++) {
@@ -346,7 +354,7 @@ export class Agent {
     this.background = { stop, preemptible: true };
     this.lookedAt.set(item.event.source, performance.now());
     try {
-      const reply = await this.call(imageMessages(item.event, item.url), 100, stop.signal);
+      const reply = await this.call(imageMessages(item.event, item.url, this.options.profile), 100, stop.signal);
       const summary = /"summary"\s*:\s*"([^"]{1,80})"/.exec(reply.text)?.[1];
       const event = summary ? { ...item.event, value: summary } : item.event;
       this.decide({ ...item, event }, parseRoute(reply.text) ?? 'digest', summary ? '看图判断' : '模型没看懂画面');
@@ -366,16 +374,6 @@ export class Agent {
       this.running--;
       this.pump();
     }
-  }
-
-  private context(): string {
-    const important = this.decisions.filter((d) => d.route === 'now' || d.route === 'digest').slice(-20);
-    const waiting = this.buffer.slice(-5).map((w) => `- （还没处理）${describe(w.event)}`);
-    const lines = [
-      ...important.map((d) => `- ${d.route === 'now' ? '【要紧】' : ''}${describe(d.event)}`),
-      ...waiting,
-    ];
-    return lines.length ? `最近值得注意的信号：\n${lines.join('\n')}` : '最近没有要紧的信号。';
   }
 
   private async runChat(job: ChatJob): Promise<void> {

@@ -1,0 +1,77 @@
+// 几种背景整理方式哪个答得准、哪个省。
+// 用法：node bench/context-eval.ts [--heldout] [--budget 2000] [--delta 600] [--fake]
+// 用标准路由喂给各种做法，只比整理方式，不掺分类模型的对错。--fake 只验证流程，准确率没有意义。
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+import { createContext, STRATEGIES, type ContextLimits } from '../src/context.ts';
+import { chatMessages, profileOf } from '../src/decide.ts';
+import { FakeModel, OpenAIModel, type Model } from '../src/model.ts';
+import { DEV, HELDOUT, timeline, type Question } from './context-cases.ts';
+
+const { values } = parseArgs({
+  options: {
+    heldout: { type: 'boolean', default: false },
+    fake: { type: 'boolean', default: false },
+    budget: { type: 'string', default: '2000' },
+    delta: { type: 'string', default: '600' },
+  },
+});
+const limits: ContextLimits = { budget: Number(values.budget), deltaLimit: Number(values.delta) };
+
+let model: Model;
+if (values.fake) model = new FakeModel(1000, () => '不知道');
+else {
+  const name = process.env.MODEL_NAME;
+  if (!name) throw new Error('请设置 MODEL_NAME（只验证流程用 --fake）');
+  model = new OpenAIModel(process.env.MODEL_BASE_URL || 'http://127.0.0.1:8000/v1', name, process.env.MODEL_API_KEY);
+}
+
+const tidy = (s: string) => s.replace(/\s+/g, '').replace(/：/g, ':').toUpperCase();
+function correct(answer: string, { must, mustNot }: Question): boolean {
+  const text = tidy(answer);
+  const bare = text.replace(/[。.！!“”"]/g, '');
+  const has = (w: string) => (w.startsWith('=') ? bare === w.slice(1) : text.includes(tidy(w)));
+  return must.every((group) => group.some(has)) && !mustNot.some(has);
+}
+
+const set = values.heldout ? 'heldout' : 'dev';
+const scenarios = values.heldout ? HELDOUT : DEV;
+const records = [];
+const summaries = [];
+for (const strategy of STRATEGIES) {
+  let right = 0, total = 0, tokens = 0, reused = 0, length = 0;
+  for (const s of scenarios) {
+    const context = createContext(strategy, limits);
+    let previous = '';
+    for (const d of timeline(s)) {
+      context.add(d);
+      // 每来一条事件后，背景开头有多少和上一版一样（前缀缓存能用上的部分）
+      const next = context.build();
+      let same = 0;
+      while (same < previous.length && previous[same] === next[same]) same++;
+      reused += same;
+      length += next.length;
+      previous = next;
+    }
+    const background = context.build();
+    for (const question of s.questions) {
+      const reply = await model.complete({ messages: chatMessages(question.ask, background, profileOf(s.persona)), maxTokens: 200 });
+      const ok = correct(reply.text, question);
+      right += Number(ok);
+      total++;
+      tokens += reply.promptTokens;
+      records.push({ strategy, scenario: s.name, ask: question.ask, answer: reply.text, ok, promptTokens: reply.promptTokens, context: background });
+    }
+  }
+  summaries.push({
+    model: model.name, set, strategy, ...limits,
+    correct: `${right}/${total}`, accuracy: Number((right / total).toFixed(3)),
+    avgPromptTokens: Math.round(tokens / total),
+    prefixReuse: length ? Number((reused / length).toFixed(3)) : 0,
+  });
+  console.log(JSON.stringify(summaries.at(-1)));
+}
+
+mkdirSync(new URL('out/', import.meta.url), { recursive: true });
+writeFileSync(new URL(`out/context-eval-${set}-${values.fake ? 'fake-' : ''}${Date.now()}.json`, import.meta.url), JSON.stringify({ summaries, records }, null, 2));
+console.log(JSON.stringify(records.filter((r) => !r.ok).map((r) => `${r.strategy} ${r.scenario}｜${r.ask}｜${r.answer}`)));
