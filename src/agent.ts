@@ -17,6 +17,7 @@ export interface Options {
 }
 
 const BUSY_BATCH = 3;
+const MAX_KEPT = 5000; // 常驻运行时内存里最多留多少条记录
 const IMAGE_GAP_MS = 30_000; // 同一摄像头两次看图的最短间隔
 
 export const DEFAULTS: Options = {
@@ -87,20 +88,39 @@ export class Agent {
   private images = new Map<string, Waiting & { url: string }>(); // 每个摄像头只留最新一张
   private lookedAt = new Map<string, number>();
   private undigested: SignalEvent[] = [];
+  private restoring: SignalEvent[] = [];
 
   constructor(model: Model, options: Partial<Options> = {}, store: Store | null = null) {
     this.model = model;
     this.options = { ...DEFAULTS, ...options };
     this.store = store;
-    // 上次没处理完的接着处理
-    for (const event of store?.pending() ?? []) this.buffer.push({ event, arrived: performance.now() });
-    if (this.buffer.length) queueMicrotask(() => this.pump());
+    this.undigested = store?.held() ?? [];
+    // 上次没处理完的接着处理。放到下一拍，等调用方装好规则和回调
+    const left = store?.pending() ?? [];
+    if (left.length) {
+      this.restoring = left;
+      queueMicrotask(() => this.restore());
+    }
+  }
+
+  private restore(): void {
+    for (const event of this.restoring.splice(0)) {
+      const item = { event, arrived: performance.now() };
+      // 图片不落盘，重启后没法再看
+      if (event.kind === 'snapshot') this.decide(item, 'log', '重启前的画面，图片未保存');
+      else this.triage(item);
+    }
+    this.pump();
   }
 
   ingest(event: SignalEvent): void {
     if (this.store && !this.store.add(event)) return;
-    const item = { event, arrived: performance.now() };
+    this.triage({ event, arrived: performance.now() });
+  }
 
+  /** 本地能定的直接定，其余进缓冲 */
+  private triage(item: Waiting): void {
+    const { event } = item;
     if (isAlarm(event)) return this.decide(item, 'now', '安全告警');
     const rule = this.rules.match(event);
     if (rule) return this.decide(item, rule.route, `规则 #${rule.id}：${rule.text}`);
@@ -109,6 +129,9 @@ export class Agent {
       const key = `${event.source}|${event.kind}|${event.value}`;
       const last = this.seen.get(key);
       this.seen.set(key, item.arrived);
+      if (this.seen.size > MAX_KEPT) {
+        for (const [k, at] of this.seen) if (item.arrived - at >= this.options.dedupeWindowMs) this.seen.delete(k);
+      }
       if (last !== undefined && item.arrived - last < this.options.dedupeWindowMs) {
         return this.decide(item, 'ignore', '短时间内重复');
       }
@@ -120,6 +143,7 @@ export class Agent {
   /** 把攒下的不急的事归纳成几句。没有就返回 null；模型出错时退回原始清单，不丢内容 */
   async summarize(): Promise<string | null> {
     const items = this.undigested.splice(0, 50);
+    const shown = () => items.forEach((e) => this.store?.done(e.id));
     if (!items.length) return null;
     const plain = () => items.map((e) => `- ${describe(e)}`).join('\n');
     let text: string;
@@ -132,6 +156,7 @@ export class Agent {
         text = plain();
       }
     }
+    shown();
     return this.undigested.length ? `${text}\n（还有 ${this.undigested.length} 条，下次说）` : text;
   }
 
@@ -225,8 +250,13 @@ export class Agent {
     }
     const decision = { event: item.event, route, reason, latencyMs: performance.now() - item.arrived };
     this.decisions.push(decision);
-    if (route === 'digest') this.undigested.push(item.event);
-    this.store?.done(item.event.id);
+    if (this.decisions.length > MAX_KEPT) this.decisions.splice(0, this.decisions.length - MAX_KEPT);
+    if (route === 'digest') {
+      this.undigested.push(item.event);
+      this.store?.hold(item.event);
+    } else {
+      this.store?.done(item.event.id);
+    }
     this.onDecision(decision);
   }
 
@@ -260,7 +290,7 @@ export class Agent {
       void this.runBatch(this.buffer.splice(0, batchSize));
     }
 
-    if (!this.running && !this.buffer.length && !this.chats.length && !this.images.size) {
+    if (!this.running && !this.restoring.length && !this.buffer.length && !this.chats.length && !this.images.size) {
       this.idle.splice(0).forEach((done) => done());
     }
   }

@@ -182,3 +182,29 @@ test('固定句式只接单个对象，复杂说法交给模型', () => {
   assert.ok(looksLikeRule('房东和物业的消息都要立刻通知我'));
   assert.ok(looksLikeRule('孩子学校发来的一定要马上喊我'));
 });
+
+test('重启后：没汇总的事还在；没处理完的告警直接提醒，画面不当文字判', async () => {
+  const path = `${mkdtempSync(`${tmpdir()}/sg-`)}/e.db`;
+  const first = new Store(path);
+  const before = new Agent(new FakeModel(1000, answer), {}, first);
+  await before.chat('以后周报晚点汇总');
+  before.ingest(msg('周报甲', 'r1'));
+  // 模拟落盘后、处理前就退出
+  first.add(normalize({ id: 'r2', source: 'hw.smoke', kind: 'alarm', value: '烟雾' }));
+  first.add(normalize({ id: 'r3', source: 'hw.cam', kind: 'snapshot', value: '画面' }));
+  first.close();
+
+  const second = new Store(path);
+  const model = new FakeModel(1000, answer);
+  const after = new Agent(model, {}, second);
+  await after.drain();
+  assert.equal(after.decisions.find((d) => d.event.id === 'r2')!.route, 'now');
+  assert.equal(after.decisions.find((d) => d.event.id === 'r3')!.route, 'log');
+  assert.equal(after.usage.calls, 0);
+  assert.match((await after.summarize())!, /周报甲/);
+  second.close();
+  const third = new Store(path);
+  assert.equal(await new Agent(model, {}, third).summarize(), null);
+  third.close();
+});
+

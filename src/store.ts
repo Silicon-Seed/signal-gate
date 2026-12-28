@@ -44,8 +44,21 @@ export class Store {
     this.db.prepare("UPDATE events SET state = 'pending' WHERE id = ?").run(id);
   }
 
+  /** 判为“晚点汇总”、还没给用户看过的 */
+  hold(event: SignalEvent): void {
+    this.db.prepare("UPDATE events SET state = 'digest', body = ? WHERE id = ?").run(JSON.stringify(event), event.id);
+  }
+
+  held(): SignalEvent[] {
+    return this.list('digest');
+  }
+
   pending(): SignalEvent[] {
-    const rows = this.db.prepare("SELECT body FROM events WHERE state = 'pending' ORDER BY seq").all() as { body: string }[];
+    return this.list('pending');
+  }
+
+  private list(state: string): SignalEvent[] {
+    const rows = this.db.prepare('SELECT body FROM events WHERE state = ? ORDER BY seq').all(state) as { body: string }[];
     return rows.map((r) => JSON.parse(r.body) as SignalEvent);
   }
 
