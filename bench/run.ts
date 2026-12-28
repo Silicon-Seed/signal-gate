@@ -71,6 +71,9 @@ mkdirSync(new URL('out/', import.meta.url), { recursive: true });
 const tag = [values.mode, ...off.map((o) => `no-${o}`), ...(values.varied ? ['varied'] : []), `w${options.batchWaitMs}`, `b${options.busyWaitMs}`, `s${seed}`, `c${concurrency}`, model.name].join('-').replace(/[^\w.-]/g, '_');
 const file = new URL(`out/${tag}-${Date.now()}.json`, import.meta.url);
 writeFileSync(file, JSON.stringify({ summary, results: run.results }, null, 2));
-console.log(JSON.stringify(summary));
+// 假模型不做判断，打印它的漏报和延迟只会让人误会，所以只报流程本身的数
+console.log(model.name === 'fake'
+  ? `${summary.mode === 'ours' ? '本项目' : '对照组'}：${summary.events} 条信号，${summary.chats} 次提问，调用模型 ${summary.modelCalls} 次，出错 ${summary.errors} 次`
+  : JSON.stringify(summary));
 if (summary.errors) console.log(`警告：有 ${summary.errors} 次请求出错，这组结果不能用。`);
-if (model.name === 'fake') console.log('注意：假模型只用来检查流程，延迟、Token 和准确度都不是实验结果。');
+if (model.name === 'fake') console.log('（假模型只检查流程能跑通；准确度、延迟和 Token 要接真模型看，见 docs/evaluation.md）');
