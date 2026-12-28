@@ -17,7 +17,7 @@ export interface Options {
 export const DEFAULTS: Options = {
   concurrency: 1,
   batchSize: 30,
-  batchWaitMs: 3000,
+  batchWaitMs: 1000,
   dedupeWindowMs: 60_000,
   localTriage: true,
   chatPriority: true,

@@ -1,5 +1,5 @@
 // 用我们的程序跑同一份回放。
-import { Agent, type Options } from '../src/agent.ts';
+import { Agent, DEFAULTS, type Options } from '../src/agent.ts';
 import type { Model } from '../src/model.ts';
 import type { Result } from './baseline.ts';
 import type { Item } from './scenarios.ts';
@@ -7,8 +7,8 @@ import type { Item } from './scenarios.ts';
 export async function runOurs(items: Item[], model: Model, options: Partial<Options>, speed = 1) {
   const scaled = {
     ...options,
-    batchWaitMs: (options.batchWaitMs ?? 3000) / speed,
-    dedupeWindowMs: (options.dedupeWindowMs ?? 60_000) / speed,
+    batchWaitMs: (options.batchWaitMs ?? DEFAULTS.batchWaitMs) / speed,
+    dedupeWindowMs: (options.dedupeWindowMs ?? DEFAULTS.dedupeWindowMs) / speed,
   };
   const agent = new Agent(model, scaled);
   const results: Result[] = [];
