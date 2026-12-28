@@ -21,3 +21,14 @@ Token（输入+输出）、急事提醒延迟（从到达起）、聊天首字�
 ## 局限
 
 数据和标注目前由同一方编写，需要两名队员复核标注；最好再由没看过程序的人另写一份测试集。
+
+## 复现
+
+```bash
+export MODEL_NAME=Qwen3.5-9B-4bit MODEL_BASE_URL=http://127.0.0.1:8000/v1 MODEL_API_KEY=<如果需要>
+node bench/run.ts --model openai --mode ours --seed 2 [--concurrency 2] [--varied]
+node bench/run.ts --model openai --mode baseline --seed 2 --off context   # 去掉 --off context 为带背景的对照
+node bench/report.ts bench/out/*.json
+```
+
+真模型按实际时间回放，一组约 3–8 分钟。机器上不要同时跑别的模型。结果见 [report.md](report.md)。

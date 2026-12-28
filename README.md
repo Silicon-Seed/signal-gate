@@ -64,7 +64,9 @@ curl -X POST http://127.0.0.1:8787/ingest -H 'Content-Type: application/json' \
 
 ## 评测
 
-见 [docs/evaluation.md](docs/evaluation.md)。
+测试数据上（合成回放，Qwen3.5-9B）：8 件急事 0 漏报，约 1.4 秒提醒，聊天约 0.3 秒开始回话；Token 比“来一条调一次”省 77%–93%（难场景低于 80% 目标）。数据与标注尚未经复核。
+
+见 [实验报告](docs/report.md) 和 [评测办法](docs/evaluation.md)。
 
 ## 现状
 
