@@ -160,3 +160,18 @@ test('摄像头画面：看图判断、限制频率、图片不入库', async ()
   assert.equal(seen.event.value, '门口有陌生人');
   assert.equal(agent.decisions.find((d) => d.event.id === 'b')!.route, 'log');
 });
+
+test('汇总：少的直接列，多的让模型归纳，出错也不丢', async () => {
+  const agent = new Agent(new FakeModel(1000, () => '归纳结果'), { batchWaitMs: 0 });
+  assert.equal(await agent.summarize(), null);
+  await agent.chat('以后周报晚点汇总');
+  agent.ingest(msg('周报一'));
+  assert.match((await agent.summarize())!, /周报一/);
+  assert.equal(agent.usage.calls, 0);
+  for (let i = 0; i < 5; i++) agent.ingest(msg(`周报${i}`, `w${i}`));
+  assert.equal(await agent.summarize(), '归纳结果');
+  const broken = new Agent({ name: 'x', complete: () => Promise.reject(new Error('down')) });
+  await broken.chat('以后周报晚点汇总');
+  for (let i = 0; i < 5; i++) broken.ingest(msg(`周报${i}`, `b${i}`));
+  assert.match((await broken.summarize())!, /周报4/);
+});

@@ -10,6 +10,7 @@ import { watchSerial } from './adapters/serial.ts';
 import { Agent, type Decision } from './agent.ts';
 import { describe } from './decide.ts';
 import { FakeModel, OpenAIModel, type Model } from './model.ts';
+import { inQuietHours } from './rules.ts';
 import { Store } from './store.ts';
 
 const { values } = parseArgs({
@@ -22,6 +23,7 @@ const { values } = parseArgs({
     macos: { type: 'boolean', default: false },
     serial: { type: 'string' },
     notify: { type: 'boolean', default: false },
+    'digest-minutes': { type: 'string', default: '30' }, // 0 表示不主动汇总
   },
 });
 
@@ -45,9 +47,7 @@ try {
   if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
 }
 
-let digest: Decision[] = [];
-agent.onDecision = (d) => {
-  if (d.route === 'digest') digest.push(d);
+agent.onDecision = (d: Decision) => {
   if (d.route !== 'now') return;
   console.log(`\n【提醒】${describe(d.event)}（${d.reason}）`);
   if (values.notify) {
@@ -58,11 +58,7 @@ agent.onDecision = (d) => {
 };
 
 async function chat(text: string): Promise<string> {
-  if (text.trim() === '汇总') {
-    const out = digest.map((d) => `- ${describe(d.event)}`).join('\n') || '没有攒下的事。';
-    digest = [];
-    return out;
-  }
+  if (text.trim() === '汇总') return (await agent.summarize()) ?? '没有攒下的事。';
   const answer = await agent.chat(text);
   writeFileSync(rulesFile, JSON.stringify(agent.rules, null, 2));
   return answer.text;
@@ -73,6 +69,17 @@ const stops: (() => void)[] = [];
 if (values.macos) stops.push(watchMac((e) => agent.ingest(e)));
 if (values.serial) stops.push(watchSerial(values.serial, (e) => agent.ingest(e)));
 console.log(`接收事件：http://${values.host}:${values.port}/ingest　直接打字聊天；“汇总”看攒下的事；Ctrl+C 退出`);
+
+const every = Number(values['digest-minutes']);
+if (every > 0) {
+  const timer = setInterval(async () => {
+    // 静默时段里不主动打扰，攒到时段结束
+    if (inQuietHours(agent.rules.quiet, agent.hour())) return;
+    const text = await agent.summarize();
+    if (text) console.log(`\n【汇总】\n${text}`);
+  }, every * 60_000);
+  stops.push(() => clearInterval(timer));
+}
 
 const input = createInterface({ input: process.stdin });
 input.on('line', (line) => {

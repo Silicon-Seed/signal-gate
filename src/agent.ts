@@ -1,5 +1,5 @@
 // 事件先本地过滤，剩下的攒批交给模型；聊天永远优先。
-import { batchMessages, chatMessages, describe, imageMessages, parseBatch, parseRoute, type Route } from './decide.ts';
+import { batchMessages, chatMessages, describe, digestMessages, imageMessages, parseBatch, parseRoute, type Route } from './decide.ts';
 import type { SignalEvent } from './event.ts';
 import { textOf, type Message, type Model, type Reply } from './model.ts';
 import { looksLikeRule, parseDrafts, ruleMessages } from './nlrules.ts';
@@ -86,6 +86,7 @@ export class Agent {
   private lastBatch = 0;
   private images = new Map<string, Waiting & { url: string }>(); // 每个摄像头只留最新一张
   private lookedAt = new Map<string, number>();
+  private undigested: SignalEvent[] = [];
 
   constructor(model: Model, options: Partial<Options> = {}, store: Store | null = null) {
     this.model = model;
@@ -114,6 +115,24 @@ export class Agent {
     }
     this.buffer.push(item);
     this.pump();
+  }
+
+  /** 把攒下的不急的事归纳成几句。没有就返回 null；模型出错时退回原始清单，不丢内容 */
+  async summarize(): Promise<string | null> {
+    const items = this.undigested.splice(0, 50);
+    if (!items.length) return null;
+    const plain = () => items.map((e) => `- ${describe(e)}`).join('\n');
+    let text: string;
+    if (items.length <= 3) {
+      text = plain(); // 条目少直接列，不花模型调用
+    } else {
+      try {
+        text = (await this.ask(digestMessages(items), 300)).text.trim() || plain();
+      } catch {
+        text = plain();
+      }
+    }
+    return this.undigested.length ? `${text}\n（还有 ${this.undigested.length} 条，下次说）` : text;
   }
 
   /** 摄像头画面。太频繁的只记录，不看；排队时只看最新一张 */
@@ -206,6 +225,7 @@ export class Agent {
     }
     const decision = { event: item.event, route, reason, latencyMs: performance.now() - item.arrived };
     this.decisions.push(decision);
+    if (route === 'digest') this.undigested.push(item.event);
     this.store?.done(item.event.id);
     this.onDecision(decision);
   }

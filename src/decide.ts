@@ -59,6 +59,13 @@ export function imageMessages(e: SignalEvent, dataUrl: string): Message[] {
   ];
 }
 
+export function digestMessages(events: SignalEvent[]): Message[] {
+  return [
+    { role: 'system', content: `${PROFILE}\n下面是攒下的不急的事。按类别归纳成不超过5条的短清单，不要漏掉任何人和时间，不要编造。` },
+    { role: 'user', content: batchList(events) },
+  ];
+}
+
 export function chatMessages(question: string, context: string): Message[] {
   return [
     { role: 'system', content: `${PROFILE}\n回答用户的问题，简短。\n${context}` },
