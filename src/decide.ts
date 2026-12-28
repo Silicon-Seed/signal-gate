@@ -29,14 +29,26 @@ export function decisionMessages(e: SignalEvent, recent: SignalEvent[] = []): Me
   ];
 }
 
-export function batchMessages(lines: string[], rulesText = ''): Message[] {
+/** 编号列表；同一来源连着出现时只写一次标题，省掉重复的前缀 */
+export function batchList(events: SignalEvent[]): string {
+  const out: string[] = [];
+  let heading = '';
+  events.forEach((e, i) => {
+    const next = `${e.source} ${e.kind}`;
+    if (next !== heading) out.push(`【${(heading = next)}】`);
+    out.push(`${i + 1}. ${e.value ?? ''}${e.unit}`);
+  });
+  return out.join('\n');
+}
+
+export function batchMessages(events: SignalEvent[], rulesText = ''): Message[] {
   return [
     {
       role: 'system',
       content: `${PROFILE}${rulesText ? `\n用户定的规则：\n${rulesText}` : ''}
 下面是编号的一批信号。只输出 JSON，列出要立刻提醒和要汇总的编号，其余视为忽略：{"now":[],"digest":[]}`,
     },
-    { role: 'user', content: lines.map((line, i) => `${i + 1}. ${line}`).join('\n') },
+    { role: 'user', content: batchList(events) },
   ];
 }
 

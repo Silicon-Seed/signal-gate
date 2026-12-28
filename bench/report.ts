@@ -15,6 +15,7 @@ for (const file of files) {
     s.mode === 'ours' && s.off?.length ? `关${s.off.join('/')}` : '',
     s.varied ? '难' : '普通', `seed${s.seed}`, `并发${s.concurrency}`,
     s.mode === 'ours' ? `等${s.batchWaitMs}ms` : '',
+    s.mode === 'ours' && s.busyWaitMs > s.batchWaitMs ? `忙时${s.busyWaitMs}ms` : '',
   ].filter(Boolean).join(' ');
   groups.set(name, [...(groups.get(name) ?? []), s]);
 }

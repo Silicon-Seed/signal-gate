@@ -8,7 +8,7 @@ import { normalize } from '../src/event.ts';
 import { FakeModel, type Message } from '../src/model.ts';
 import { parseCommand, Rules } from '../src/rules.ts';
 import { Store } from '../src/store.ts';
-import { parseBatch } from '../src/decide.ts';
+import { batchList, parseBatch } from '../src/decide.ts';
 import { runOurs } from '../bench/ours.ts';
 import { scenarios } from '../bench/scenarios.ts';
 
@@ -109,4 +109,9 @@ test('整套回放：每条事件和聊天都有结果', async () => {
   const { results, usage } = await runOurs(items, new FakeModel(100), {}, 100);
   assert.equal(results.length, items.length);
   assert.ok(usage.calls < items.length / 5);
+});
+
+test('批次列表：同一来源只写一次标题，编号不变', () => {
+  const list = batchList([msg('甲'), msg('乙'), normalize({ source: 'notify.mail', kind: 'message', value: '丙' })]);
+  assert.equal(list, '【notify.im message】\n1. 甲\n2. 乙\n【notify.mail message】\n3. 丙');
 });

@@ -8,6 +8,7 @@ export async function runOurs(items: Item[], model: Model, options: Partial<Opti
   const scaled = {
     ...options,
     batchWaitMs: (options.batchWaitMs ?? DEFAULTS.batchWaitMs) / speed,
+    busyWaitMs: (options.busyWaitMs ?? DEFAULTS.busyWaitMs) / speed,
     dedupeWindowMs: (options.dedupeWindowMs ?? DEFAULTS.dedupeWindowMs) / speed,
   };
   const agent = new Agent(model, scaled);

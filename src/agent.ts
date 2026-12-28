@@ -9,15 +9,19 @@ export interface Options {
   concurrency: 1 | 2;
   batchSize: number; // 一批最多几条
   batchWaitMs: number; // 最早一条最多等多久
+  busyWaitMs: number; // 消息密集时（上一批不少于 BUSY_BATCH 条）改等这么久，好攒大一点
   dedupeWindowMs: number; // 0 表示不去重
   localTriage: boolean; // 常规读数不问模型
   chatPriority: boolean;
 }
 
+const BUSY_BATCH = 3;
+
 export const DEFAULTS: Options = {
   concurrency: 1,
   batchSize: 30,
   batchWaitMs: 1000,
+  busyWaitMs: 1000,
   dedupeWindowMs: 60_000,
   localTriage: true,
   chatPriority: true,
@@ -75,6 +79,7 @@ export class Agent {
   private preempted = false;
   private idle: (() => void)[] = [];
   private draining = false;
+  private lastBatch = 0;
 
   constructor(model: Model, options: Partial<Options> = {}, store: Store | null = null) {
     this.model = model;
@@ -155,7 +160,8 @@ export class Agent {
   private pump(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    const { concurrency, chatPriority, batchSize, batchWaitMs } = this.options;
+    const { concurrency, chatPriority, batchSize, busyWaitMs } = this.options;
+    const batchWaitMs = this.lastBatch >= BUSY_BATCH ? Math.max(busyWaitMs, this.options.batchWaitMs) : this.options.batchWaitMs;
 
     while (this.running < concurrency) {
       // 不开优先级时，聊天要等后台攒的事先处理完
@@ -170,6 +176,7 @@ export class Agent {
         this.timer = setTimeout(() => this.pump(), batchWaitMs - waited);
         break;
       }
+      this.lastBatch = Math.min(this.buffer.length, batchSize);
       void this.runBatch(this.buffer.splice(0, batchSize));
     }
 
@@ -191,7 +198,7 @@ export class Agent {
     const stop = new AbortController();
     // 被打断过一次的批次不能再打断，免得一直轮不到
     this.background = { stop, preemptible: !this.preempted };
-    const messages = batchMessages(batch.map((w) => describe(w.event)), this.rules.asText());
+    const messages = batchMessages(batch.map((w) => w.event), this.rules.asText());
     try {
       let result = null;
       for (let attempt = 0; attempt < 2 && !result; attempt++) {
