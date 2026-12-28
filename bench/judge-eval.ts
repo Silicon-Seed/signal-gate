@@ -83,6 +83,38 @@ const items = cases.map((_, i) => cases[(i * 7) % cases.length]).map(({ c: [kind
   event: normalize({ id: `j${i}`, source: `notify.${kind}`, kind: 'message', value: text }) as SignalEvent,
 }));
 
+// --tune：只在开发题上比较几种攒批写法，打乱三种顺序取合计
+if (process.argv.includes('--tune')) {
+  if (heldout) throw new Error('留出题不用来调参');
+  const variants: [string, number, string][] = [
+    ['现在的写法', 8, ''],
+    ['逐条对照', 8, '每一条都单独对照分类标准，不要因为同批里闲聊或广告多就放过要紧的。'],
+    ['先想有没有损失', 8, '逐条问自己：晚一个小时才看到会不会出事或让人干等？会就放进 now。广告里自称紧急的不算。'],
+    ['批量减到 4', 4, ''],
+  ];
+  for (const [label, size, extra] of variants) {
+    let missed = 0, falseAlarm = 0, tokens = 0;
+    for (const step of [7, 11, 13]) {
+      const order = items.map((_, i) => items[(i * step) % items.length]);
+      for (let i = 0; i < order.length; i += size) {
+        const group = order.slice(i, i + size);
+        const messages = batchMessages(group.map((x) => x.event));
+        if (extra) messages[0] = { ...messages[0], content: `${messages[0].content}\n${extra}` };
+        const reply = await model.complete({ messages, maxTokens: 300 });
+        tokens += reply.promptTokens + reply.completionTokens;
+        const parsed = parseBatch(reply.text, group.length);
+        group.forEach((x, n) => {
+          const now = parsed?.now.has(n + 1) ?? false;
+          if (x.urgent && !now) missed++;
+          if (!x.urgent && now) falseAlarm++;
+        });
+      }
+    }
+    console.log(JSON.stringify({ label, missed: `${missed}/36`, falseAlarm: `${falseAlarm}/36`, tokens }));
+  }
+  process.exit(0);
+}
+
 const said = new Map<string, Record<string, boolean>>();
 for (const mode of ['batch', 'single']) {
   const marks: Record<string, boolean> = {};
