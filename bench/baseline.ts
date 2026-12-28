@@ -14,7 +14,8 @@ export interface Result {
 }
 
 /** speed 只压缩信号到达间隔；真模型必须用 1，否则测出的延迟没有意义。 */
-export async function runBaseline(items: Item[], model: Model, concurrency: number, speed = 1): Promise<Result[]> {
+export async function runBaseline(items: Item[], model: Model, concurrency: number, speed = 1,
+  withContext = true): Promise<Result[]> {
   const queue: { item: Item; arrived: number }[] = [];
   const results: Result[] = [];
   const recent: SignalEvent[] = [];
@@ -48,7 +49,7 @@ export async function runBaseline(items: Item[], model: Model, concurrency: numb
       const { item, arrived } = next;
       const startedAt = performance.now();
       // 处理到这一条时，已经处理过的最近信号
-      const context = recent.slice(-20);
+      const context = withContext ? recent.slice(-20) : [];
       if (item.type === 'event') recent.push(item.event);
       try {
         const reply = await model.complete(item.type === 'chat'

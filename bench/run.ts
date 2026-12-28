@@ -1,5 +1,5 @@
 // 用法：node bench/run.ts --model fake|openai --mode baseline|ours [--concurrency 1] [--seed 1] [--speed 50]
-//       拆解实验：--off dedupe,batch,triage,priority
+//       拆解实验：--off dedupe,batch,triage,priority；对照组可用 --off context（不带最近信号，更省的对照）
 // openai 模式读环境变量：MODEL_BASE_URL、MODEL_NAME、MODEL_API_KEY
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -30,6 +30,7 @@ if (values.mode !== 'baseline' && values.mode !== 'ours') throw new Error('--mod
 const off = values.off ? values.off.split(',') : [];
 const options: Options = { ...DEFAULTS, concurrency };
 for (const name of off) {
+  if (name === 'context' && values.mode === 'baseline') continue;
   if (name === 'dedupe') options.dedupeWindowMs = 0;
   else if (name === 'batch') options.batchSize = 1;
   else if (name === 'triage') options.localTriage = false;
@@ -54,7 +55,7 @@ if (values.model === 'fake') {
 const items = scenarios(seed);
 let run;
 if (values.mode === 'baseline') {
-  const results = await runBaseline(items, model, concurrency, speed);
+  const results = await runBaseline(items, model, concurrency, speed, !off.includes('context'));
   run = { results, usage: usageOf(results) };
 } else {
   run = await runOurs(items, model, options, speed);
@@ -66,4 +67,5 @@ const tag = [values.mode, ...off.map((o) => `no-${o}`), `s${seed}`, `c${concurre
 const file = new URL(`out/${tag}-${Date.now()}.json`, import.meta.url);
 writeFileSync(file, JSON.stringify({ summary, results: run.results }, null, 2));
 console.log(JSON.stringify(summary));
+if (summary.errors) console.log(`警告：有 ${summary.errors} 次请求出错，这组结果不能用。`);
 if (model.name === 'fake') console.log('注意：假模型只用来检查流程，延迟、Token 和准确度都不是实验结果。');
