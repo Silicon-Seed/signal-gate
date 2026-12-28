@@ -6,7 +6,7 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "test": "node --test test/*.test.ts",
-    "demo": "node bench/run.ts --model fake --speed 50",
+    "demo": "node bench/run.ts --model fake --mode baseline --speed 20 && node bench/run.ts --model fake --mode ours --speed 20",
     "bench": "node bench/run.ts --model openai"
   }
 }

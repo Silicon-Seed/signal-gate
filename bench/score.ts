@@ -1,3 +1,4 @@
+import type { Usage } from '../src/agent.ts';
 import type { Result } from './baseline.ts';
 
 export function median(values: number[]): number | null {
@@ -7,23 +8,26 @@ export function median(values: number[]): number | null {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-export function score(results: Result[]) {
+export function score(results: Result[], usage: Usage) {
   const events = results.filter((r) => r.item.type === 'event');
   const chats = results.filter((r) => r.item.type === 'chat');
   const expect = (r: Result) => (r.item.type === 'event' ? r.item.expect : null);
   const urgent = events.filter((r) => expect(r) === 'now');
   const calm = events.filter((r) => expect(r) !== 'now');
   const hit = urgent.filter((r) => r.route === 'now');
-  const sum = (f: (r: Result) => number) => results.reduce((n, r) => n + f(r), 0);
   const worst = (v: number[]) => (v.length ? Math.max(...v) : null);
   return {
     events: events.length,
     chats: chats.length,
-    modelCalls: results.length,
+    modelCalls: usage.calls,
     errors: results.filter((r) => r.error).length,
     unparsed: events.filter((r) => !r.error && r.route === null).length,
-    promptTokens: sum((r) => r.reply?.promptTokens ?? 0),
-    completionTokens: sum((r) => r.reply?.completionTokens ?? 0),
+    failedBatches: usage.failedBatches,
+    abortedCalls: usage.abortedCalls,
+    wastedTokensEstimate: usage.wastedTokensEstimate,
+    promptTokens: usage.promptTokens,
+    completionTokens: usage.completionTokens,
+    totalTokens: usage.promptTokens + usage.completionTokens + usage.wastedTokensEstimate,
     urgentTotal: urgent.length,
     urgentMissed: urgent.length - hit.length,
     urgentLatencyMedianMs: median(hit.map((r) => r.doneMs)),

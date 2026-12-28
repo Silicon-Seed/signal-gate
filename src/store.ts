@@ -44,6 +44,11 @@ export class Store {
     this.db.prepare("UPDATE events SET state = 'pending' WHERE id = ?").run(id);
   }
 
+  pending(): SignalEvent[] {
+    const rows = this.db.prepare("SELECT body FROM events WHERE state = 'pending' ORDER BY seq").all() as { body: string }[];
+    return rows.map((r) => JSON.parse(r.body) as SignalEvent);
+  }
+
   count(state: 'pending' | 'processing' | 'done'): number {
     return (this.db.prepare('SELECT COUNT(*) AS n FROM events WHERE state = ?').get(state) as { n: number }).n;
   }

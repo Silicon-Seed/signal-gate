@@ -8,7 +8,7 @@ import { Store } from '../src/store.ts';
 import { FakeModel } from '../src/model.ts';
 import { parseRoute } from '../src/decide.ts';
 import { scenarios } from '../bench/scenarios.ts';
-import { runBaseline } from '../bench/baseline.ts';
+import { runBaseline, usageOf } from '../bench/baseline.ts';
 import { score } from '../bench/score.ts';
 
 const raw = { source: 'hw.pir', kind: 'motion', value: 1, ts: '2027-01-15T09:00:00Z' };
@@ -63,7 +63,7 @@ test('开发集和测试集措辞不同', () => {
 test('基线：每一项正好调用一次模型', async () => {
   const items = scenarios(1);
   const results = await runBaseline(items, new FakeModel(2000), 1, 2000);
-  const s = score(results);
+  const s = score(results, usageOf(results));
   assert.equal(s.modelCalls, items.length);
   assert.equal(s.errors, 0);
   assert.equal(s.urgentTotal, 8);

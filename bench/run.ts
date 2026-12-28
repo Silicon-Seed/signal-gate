@@ -1,24 +1,41 @@
-// 用法：node bench/run.ts --model fake|openai [--concurrency 1] [--speed 50] [--seed 1]
+// 用法：node bench/run.ts --model fake|openai --mode baseline|ours [--concurrency 1] [--seed 1] [--speed 50]
+//       拆解实验：--off dedupe,batch,triage,priority
 // openai 模式读环境变量：MODEL_BASE_URL、MODEL_NAME、MODEL_API_KEY
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { DEFAULTS, type Options } from '../src/agent.ts';
 import { FakeModel, OpenAIModel, type Model } from '../src/model.ts';
-import { runBaseline } from './baseline.ts';
+import { runBaseline, usageOf } from './baseline.ts';
+import { runOurs } from './ours.ts';
 import { scenarios } from './scenarios.ts';
 import { score } from './score.ts';
 
 const { values } = parseArgs({
   options: {
     model: { type: 'string', default: 'fake' },
+    mode: { type: 'string', default: 'ours' },
     concurrency: { type: 'string', default: '1' },
     speed: { type: 'string', default: '1' },
     seed: { type: 'string', default: '1' },
+    off: { type: 'string', default: '' },
   },
 });
 const concurrency = Number(values.concurrency);
 const speed = Number(values.speed);
-if (![1, 2].includes(concurrency)) throw new Error('--concurrency 只能是 1 或 2');
+const seed = Number(values.seed);
+if (concurrency !== 1 && concurrency !== 2) throw new Error('--concurrency 只能是 1 或 2');
 if (!(speed > 0)) throw new Error('--speed 要大于 0');
+if (values.mode !== 'baseline' && values.mode !== 'ours') throw new Error('--mode 只能是 baseline 或 ours');
+
+const off = values.off ? values.off.split(',') : [];
+const options: Options = { ...DEFAULTS, concurrency };
+for (const name of off) {
+  if (name === 'dedupe') options.dedupeWindowMs = 0;
+  else if (name === 'batch') options.batchSize = 1;
+  else if (name === 'triage') options.localTriage = false;
+  else if (name === 'priority') options.chatPriority = false;
+  else throw new Error(`--off 不认识 ${name}`);
+}
 
 let model: Model;
 if (values.model === 'fake') {
@@ -28,18 +45,25 @@ if (values.model === 'fake') {
   const name = process.env.MODEL_NAME;
   if (!name) throw new Error('请设置 MODEL_NAME');
   model = new OpenAIModel(process.env.MODEL_BASE_URL || 'http://127.0.0.1:8000/v1', name, process.env.MODEL_API_KEY);
+  // 热身：模型第一次请求要加载权重，不算进成绩
+  await model.complete({ messages: [{ role: 'user', content: '你好' }], maxTokens: 5 });
 } else {
   throw new Error('--model 只能是 fake 或 openai');
 }
 
-// 热身：模型第一次请求要加载权重，不算进成绩
-if (values.model === 'openai') await model.complete({ messages: [{ role: 'user', content: '你好' }], maxTokens: 5 });
+const items = scenarios(seed);
+let run;
+if (values.mode === 'baseline') {
+  const results = await runBaseline(items, model, concurrency, speed);
+  run = { results, usage: usageOf(results) };
+} else {
+  run = await runOurs(items, model, options, speed);
+}
 
-const results = await runBaseline(scenarios(Number(values.seed)), model, concurrency, speed);
-const summary = { mode: 'baseline', model: model.name, concurrency, speed, seed: Number(values.seed), ...score(results) };
+const summary = { mode: values.mode, off, model: model.name, concurrency, speed, seed, ...score(run.results, run.usage) };
 mkdirSync(new URL('out/', import.meta.url), { recursive: true });
-const file = new URL(`out/baseline-${model.name.replace(/[^\w.-]/g, '_')}-c${concurrency}-${Date.now()}.json`, import.meta.url);
-writeFileSync(file, JSON.stringify({ summary, results }, null, 2));
-console.log(summary);
+const tag = [values.mode, ...off.map((o) => `no-${o}`), `s${seed}`, `c${concurrency}`, model.name].join('-').replace(/[^\w.-]/g, '_');
+const file = new URL(`out/${tag}-${Date.now()}.json`, import.meta.url);
+writeFileSync(file, JSON.stringify({ summary, results: run.results }, null, 2));
+console.log(JSON.stringify(summary));
 if (model.name === 'fake') console.log('注意：假模型只用来检查流程，延迟、Token 和准确度都不是实验结果。');
-console.log(`明细：${file.pathname}`);

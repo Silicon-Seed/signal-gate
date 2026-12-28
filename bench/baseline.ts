@@ -71,3 +71,14 @@ export async function runBaseline(items: Item[], model: Model, concurrency: numb
   await Promise.all([feed(), ...Array.from({ length: concurrency }, worker)]);
   return results;
 }
+
+export function usageOf(results: Result[]) {
+  return {
+    calls: results.length,
+    promptTokens: results.reduce((n, r) => n + (r.reply?.promptTokens ?? 0), 0),
+    completionTokens: results.reduce((n, r) => n + (r.reply?.completionTokens ?? 0), 0),
+    abortedCalls: 0,
+    wastedTokensEstimate: 0,
+    failedBatches: 0,
+  };
+}

@@ -27,8 +27,11 @@ export interface Model {
 export class FakeModel implements Model {
   name = 'fake';
   private speed: number;
-  constructor(speed = 1) {
+  private answer: (messages: Message[]) => string;
+  constructor(speed = 1, answer?: (messages: Message[]) => string) {
     this.speed = speed;
+    this.answer = answer ?? ((messages) =>
+      messages[0].content.includes('编号的一批') ? '{"now":[],"digest":[]}' : '{"route":"digest","reason":"假模型"}');
   }
 
   async complete({ messages, maxTokens, signal }: Request): Promise<Reply> {
@@ -39,7 +42,7 @@ export class FakeModel implements Model {
     const firstTokenMs = performance.now() - started;
     await sleep((completionTokens * 25) / this.speed, signal);
     return {
-      text: '{"route":"digest","reason":"假模型"}',
+      text: this.answer(messages),
       promptTokens,
       completionTokens,
       firstTokenMs,

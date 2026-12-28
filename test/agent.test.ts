@@ -1,0 +1,112 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Agent } from '../src/agent.ts';
+import { normalize } from '../src/event.ts';
+import { FakeModel, type Message } from '../src/model.ts';
+import { parseCommand, Rules } from '../src/rules.ts';
+import { Store } from '../src/store.ts';
+import { parseBatch } from '../src/decide.ts';
+import { runOurs } from '../bench/ours.ts';
+import { scenarios } from '../bench/scenarios.ts';
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const msg = (value: string, id = value) => normalize({ id, source: 'notify.im', kind: 'message', value });
+/** 批次里含“急”的判为立刻 */
+const answer = (messages: Message[]) => {
+  if (!messages[0].content.includes('编号的一批')) return '好的';
+  const now = messages[1].content.split('\n').filter((l) => l.includes('急')).map((l) => Number(l.split('.')[0]));
+  return JSON.stringify({ now, digest: [] });
+};
+
+test('告警和常规读数不调模型，重复只算一次', async () => {
+  const agent = new Agent(new FakeModel(1000, answer), { batchWaitMs: 5 });
+  agent.ingest(normalize({ source: 'hw.smoke', kind: 'alarm', value: '烟雾' }));
+  agent.ingest(normalize({ source: 'hw.pir', kind: 'motion', value: 1 }));
+  assert.deepEqual(agent.decisions.map((d) => d.route), ['now', 'log']);
+  assert.equal(agent.usage.calls, 0);
+  agent.ingest(msg('哈哈', 'a'));
+  agent.ingest(msg('哈哈', 'b'));
+  agent.ingest(msg('急事', 'c'));
+  await agent.drain();
+  assert.equal(agent.usage.calls, 1);
+  assert.equal(agent.decisions.length, 5);
+  assert.equal(agent.decisions.find((d) => d.event.id === 'c')?.route, 'now');
+});
+
+test('一句话加规则、立即生效、能解释和撤销', async () => {
+  const agent = new Agent(new FakeModel(1000, answer));
+  await agent.chat('以后快递的消息马上告诉我');
+  agent.ingest(msg('快递到了'));
+  assert.equal(agent.decisions[0].route, 'now');
+  assert.match((await agent.chat('为什么')).text, /规则 #1/);
+  assert.match((await agent.chat('撤销')).text, /已撤销/);
+  assert.equal(agent.rules.all().length, 0);
+});
+
+test('用户规则盖不掉安全告警', async () => {
+  const agent = new Agent(new FakeModel(1000, answer));
+  await agent.chat('别提醒我烟雾');
+  agent.ingest(normalize({ source: 'hw.smoke', kind: 'alarm', value: '烟雾' }));
+  assert.equal(agent.decisions[0].route, 'now');
+});
+
+test('规则冲突：更具体的优先，同样具体时新的优先', () => {
+  const rules = new Rules();
+  rules.add('ignore', { source: 'notify.' }, '不要消息');
+  rules.add('now', { keyword: '老板' }, '老板马上');
+  assert.equal(rules.match(msg('老板找你'))?.route, 'now');
+  rules.add('digest', { keyword: '老板' }, '老板晚点');
+  assert.equal(rules.match(msg('老板找你'))?.route, 'digest');
+});
+
+test('parseCommand 不把普通问题当规则', () => {
+  assert.equal(parseCommand('帮我想三个周末活动'), null);
+  assert.equal(parseCommand('今天有什么需要我注意的吗？'), null);
+  assert.deepEqual(parseCommand('以后邮件晚点汇总'), { type: 'add', route: 'digest', source: 'notify.mail' });
+});
+
+test('聊天打断后台请求，后台事情之后仍会处理', async () => {
+  const agent = new Agent(new FakeModel(5, answer), { batchWaitMs: 0 });
+  agent.ingest(msg('急事'));
+  await sleep(5);
+  const reply = await agent.chat('在吗');
+  assert.equal(reply.text, '好的');
+  assert.equal(agent.decisions.length, 0); // 聊天先回来了
+  await agent.drain();
+  assert.equal(agent.usage.abortedCalls, 1);
+  assert.equal(agent.decisions[0].route, 'now');
+});
+
+test('模型答非所问时进汇总，不丢', async () => {
+  const agent = new Agent(new FakeModel(1000, () => '不知道'), { batchWaitMs: 0 });
+  agent.ingest(msg('重要'));
+  await agent.drain();
+  assert.equal(agent.decisions[0].route, 'digest');
+  assert.equal(agent.usage.failedBatches, 1);
+  assert.equal(parseBatch('{"now":[9],"digest":[]}', 2)?.now.size, 0);
+});
+
+test('重启后接着处理没做完的事件', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'sg-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'a.db');
+  const first = new Store(path);
+  first.add(msg('急事'));
+  first.close();
+  const store = new Store(path);
+  const agent = new Agent(new FakeModel(1000, answer), { batchWaitMs: 0 }, store);
+  await agent.drain();
+  assert.equal(agent.decisions[0].route, 'now');
+  assert.equal(store.count('done'), 1);
+  store.close();
+});
+
+test('整套回放：每条事件和聊天都有结果', async () => {
+  const items = scenarios(1);
+  const { results, usage } = await runOurs(items, new FakeModel(100), {}, 100);
+  assert.equal(results.length, items.length);
+  assert.ok(usage.calls < items.length / 5);
+});

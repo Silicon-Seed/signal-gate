@@ -1,0 +1,103 @@
+// 规则：不用问模型就能定的事，以及用户用一句话加的要求。
+import { describe, type Route } from './decide.ts';
+import type { SignalEvent } from './event.ts';
+
+export interface Rule {
+  id: number;
+  route: Route;
+  keyword?: string; // 事件文字里包含
+  source?: string; // 来源前缀，例如 notify.
+  origin: 'builtin' | 'user';
+  text: string; // 给人看的原话
+}
+
+/** 安全告警：任何用户规则都盖不掉 */
+export function isAlarm(e: SignalEvent): boolean {
+  return e.kind === 'alarm';
+}
+
+/** 传感器和电脑状态的常规读数，不值得花模型调用 */
+export function isRoutine(e: SignalEvent): boolean {
+  return ['motion', 'weight', 'app_focus', 'load', 'disk'].includes(e.kind);
+}
+
+function matches(rule: Rule, e: SignalEvent): boolean {
+  if (rule.source && !e.source.startsWith(rule.source)) return false;
+  if (rule.keyword && !describe(e).toLowerCase().includes(rule.keyword.toLowerCase())) return false;
+  return Boolean(rule.source || rule.keyword);
+}
+
+export class Rules {
+  private list: Rule[] = [];
+  private nextId = 1;
+
+  add(route: Route, match: { keyword?: string; source?: string }, text: string, origin: Rule['origin'] = 'user'): Rule {
+    if (!match.keyword && !match.source) throw new Error('规则要有关键词或来源');
+    const rule = { id: this.nextId++, route, ...match, origin, text };
+    this.list.push(rule);
+    return rule;
+  }
+
+  /** 撤销最近一条用户规则 */
+  undo(): Rule | null {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      if (this.list[i].origin === 'user') return this.list.splice(i, 1)[0];
+    }
+    return null;
+  }
+
+  all(): readonly Rule[] {
+    return this.list;
+  }
+
+  /** 冲突时：用户的 > 内置的；更具体的 > 宽泛的；新的 > 旧的 */
+  match(e: SignalEvent): Rule | null {
+    const weight = (r: Rule) => (r.origin === 'user' ? 100 : 0) + (r.keyword ? 10 : 0) + (r.source ? 5 : 0);
+    const hits = this.list.filter((r) => matches(r, e));
+    hits.sort((a, b) => weight(b) - weight(a) || b.id - a.id);
+    return hits[0] ?? null;
+  }
+
+  asText(): string {
+    return this.list.map((r) => `- ${r.text}`).join('\n');
+  }
+
+  toJSON(): Rule[] {
+    return this.list;
+  }
+
+  load(rules: Rule[]): void {
+    this.list = rules;
+    this.nextId = rules.reduce((n, r) => Math.max(n, r.id), 0) + 1;
+  }
+}
+
+const SOURCES: Record<string, string> = { 邮件: 'notify.mail', 群消息: 'notify.im', 消息: 'notify.im', 日历: 'notify.calendar' };
+
+export type Command =
+  | { type: 'add'; route: Route; keyword?: string; source?: string }
+  | { type: 'undo' }
+  | { type: 'list' }
+  | { type: 'why' };
+
+/** 常见说法直接解析，不花模型调用。认不出返回 null，当普通聊天处理。 */
+export function parseCommand(input: string): Command | null {
+  const text = input.trim().replace(/[。！!.]+$/, '');
+  if (/^(撤销|取消)(上一条|刚才的)?(规则)?$/.test(text)) return { type: 'undo' };
+  if (/^(规则列表|有哪些规则|看看规则)$/.test(text)) return { type: 'list' };
+  if (/^(为什么|为啥)(提醒我)?[？?]?$/.test(text)) return { type: 'why' };
+
+  const patterns: [RegExp, Route][] = [
+    [/^(?:以后)?(?:别|不要|不用)(?:再)?(?:提醒我|通知我|打扰我)?(?:关于)?(.+?)(?:的(?:事|消息|通知))?(?:了)?$/, 'ignore'],
+    [/^(?:以后)?(.+?)(?:的(?:事|消息|通知))?(?:要|请)?(?:马上|立刻|立即)(?:告诉|提醒|通知)我$/, 'now'],
+    [/^(?:以后)?(.+?)(?:的(?:事|消息|通知))?(?:晚点|稍后)(?:再)?(?:汇总|告诉我|说)$/, 'digest'],
+  ];
+  for (const [pattern, route] of patterns) {
+    const found = pattern.exec(text);
+    if (!found) continue;
+    const target = found[1].replace(/^(含有?|包含)/, '').replace(/[“”"「」]/g, '').trim();
+    if (!target || target.length > 20) return null;
+    return SOURCES[target] ? { type: 'add', route, source: SOURCES[target] } : { type: 'add', route, keyword: target };
+  }
+  return null;
+}
