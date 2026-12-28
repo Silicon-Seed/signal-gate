@@ -379,30 +379,26 @@ void handleSerial() {
   }
 }
 
-// ===== WiFi 连接 / 重连（失败不重启，5 秒后重试）=====
+// ===== WiFi 连接 / 重连（不等待：发起后立刻返回，不耽误读秤）=====
 void ensureWifi() {
   static uint32_t lastTryMs = 0;
-  if (WiFi.status() == WL_CONNECTED) return;
-  if (lastTryMs != 0 && millis() - lastTryMs < 5000) return;
+  static bool connected = false;
+  if (WiFi.status() == WL_CONNECTED) {
+    if (!connected) {
+      connected = true;
+      Serial.printf("[WiFi] 已连接 IP=%s RSSI=%d dBm\n",
+                    WiFi.localIP().toString().c_str(), WiFi.RSSI());
+    }
+    return;
+  }
+  connected = false;
+  if (lastTryMs != 0 && millis() - lastTryMs < 10000) return;
   lastTryMs = millis();
 
-  Serial.printf("[WiFi] 正在连接 %s ...\n", WIFI_SSID);
+  Serial.printf("[WiFi] 正在连接 %s ...（只支持 2.4GHz）\n", WIFI_SSID);
+  WiFi.disconnect();
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
-
-  uint32_t start = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - start < 10000) {
-    delay(200);
-    handleSerial(); // 连接期间仍可响应串口命令
-  }
-
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.printf("[WiFi] 已连接 IP=%s RSSI=%d dBm\n",
-                  WiFi.localIP().toString().c_str(), WiFi.RSSI());
-  } else {
-    Serial.println("[WiFi] 连接失败（只支持 2.4GHz，检查 SSID/密码/信号），5 秒后重试");
-    WiFi.disconnect();
-  }
 }
 
 void setup() {

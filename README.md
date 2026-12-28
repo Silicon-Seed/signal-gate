@@ -63,7 +63,7 @@ curl -X POST http://127.0.0.1:8787/ingest -H 'Content-Type: application/json' \
 ## 还不行的地方
 
 - 不明说的急事可能漏（刁钻题 24 件漏 3 件）。
-- 人体感应固件在[虚拟板上跑通](docs/evidence/wokwi-presence.md)；称重固件只编译过；都没上过真板。
+- 人体感应固件在[虚拟板上跑通](docs/evidence/wokwi-presence.md)；称重固件通过电脑上的逻辑测试，虚拟板未跑；都没上过真板。
 - 看图和 Linger 插件只做过简单测试，没有实际验证。
 - 还没有开源许可证。
 
