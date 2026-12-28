@@ -88,6 +88,7 @@ float filteredKg = 0;
 float candidateKg = 0;                   // 稳定判定候选值
 uint32_t stableSince = 0;                // 开始稳定的 millis()
 float lastReportedKg = -1;               // 上次成功上报的重量，-1 表示空秤复位
+float lastSerialKg = -1;                 // 上次从串口发出的重量（和 WiFi 上报成败无关）
 uint32_t lastAttemptMs = 0;
 uint32_t lastDebugMs = 0;
 
@@ -133,6 +134,7 @@ void resetWeightFilter() {
   candidateKg = 0;
   stableSince = 0;
   lastReportedKg = -1;
+  lastSerialKg = -1;
   lastAttemptMs = 0;
 }
 
@@ -159,6 +161,7 @@ void processSample(long raw) {
     candidateKg = 0;
     stableSince = 0;
     lastReportedKg = -1;
+    lastSerialKg = -1;
     return;
   }
 
@@ -172,6 +175,12 @@ void processSample(long raw) {
   }
 
   if (millis() - stableSince < STABLE_TIME_MS) return;
+  // 串口也发一份：没有 WiFi（模拟器、USB 直连）时，电脑从串口读
+  if (lastSerialKg < 0 || fabsf(filteredKg - lastSerialKg) >= REPORT_DELTA_KG) {
+    Serial.printf("EVT {\"device\":\"%s\",\"type\":\"%s\",\"value\":%.3f,\"unit\":\"kg\"}\n",
+                  DEVICE_NAME, REPORT_TYPE, filteredKg);
+    lastSerialKg = filteredKg;
+  }
   if (lastReportedKg >= 0 && fabsf(filteredKg - lastReportedKg) < REPORT_DELTA_KG) return;
   if (lastAttemptMs != 0 && millis() - lastAttemptMs < REPORT_RETRY_MS) return;
 
