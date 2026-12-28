@@ -4,6 +4,14 @@
 
 传感器、电脑状态、消息不断涌进来时，先在本地过滤、去重、排急缓，剩下的攒批交给一次只能处理 1–2 个请求的本地模型；聊天永远优先；用一句话就能改规则。
 
+主要功能：
+
+- 文字消息、本机状态、传感器读数、摄像头画面四类信号
+- 本地过滤和去重、攒批判断、聊天插队、安全告警直接提醒
+- 用聊天改规则和静默时段，能问“为什么”，能撤销
+- 不急的事定时归纳；重启不丢
+- 实验性的 Linger 插件；零第三方依赖
+
 ## 马上试一下
 
 需要 Node 24 以上，没有第三方依赖。
@@ -62,7 +70,9 @@ curl -X POST http://127.0.0.1:8787/ingest -H 'Content-Type: application/json' \
 | 摄像头 | `POST /snapshot` `{device,image}`（JPEG/PNG 的 base64），需要能看图的模型；同一设备 30 秒最多看一次，图片不落盘 |
 | 脚本和其他程序 | `POST /ingest`，`{source,kind,value}` |
 
-`--host 0.0.0.0` 时 `/ingest` 没有鉴权，只在可信局域网用；`/chat` 仍然只接受本机访问。
+**安全**：默认只监听本机。`--host 0.0.0.0` 时 `/ingest` 和 `/snapshot` 没有身份验证，同一网络里的设备可以发假信号（包括假告警），只在可信局域网用；`/chat` 和 `/outbox` 始终只许本机访问。
+
+数据存在 `--data` 指定的目录（默认 `data/`）：事件库和规则文件。重启后没处理完的事件接着处理，还没汇总的事仍在；摄像头图片不保存。
 
 ## 评测
 
@@ -72,9 +82,24 @@ curl -X POST http://127.0.0.1:8787/ingest -H 'Content-Type: application/json' \
 
 架构和取舍见 [docs/architecture.md](docs/architecture.md)。接入 Linger 见 [integrations/linger](integrations/linger/README.md)（实验性）。
 
+## 目录
+
+| 位置 | 内容 |
+|---|---|
+| `src/` | 主程序：`agent.ts`（过滤、攒批、调度）、`rules.ts` 和 `nlrules.ts`（规则）、`adapters/`（接入） |
+| `bench/` | 回放数据、对照组、评测脚本 |
+| `test/` | 单元测试 |
+| `demo.ts` | 一分钟演示 |
+| `firmware/` | ESP32 固件和电脑端逻辑测试 |
+| `integrations/linger/` | Linger 插件 |
+| `docs/` | 报告、评测办法、架构、要求对照 |
+| `vendor/` | 从队员自己的原型复制来的桥接和模拟脚本 |
+
 ## 现状
 
 - 固件**还没有在真实板子上运行过**，也还没有在虚拟板上验证。
 - 回放数据和标注是一方编写的初稿，需要复核。
 - 图像判断还没有做准确率评测。
+- 攒批判断比一条一条判更容易漏掉不明说的急事（见报告“刁钻题”）。
+- 开源许可证尚未添加。
 - Linger 插件还没有在 Linger 里实测。
