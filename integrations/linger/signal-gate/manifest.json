@@ -1,0 +1,13 @@
+{
+  "id": "signal-gate",
+  "name": "signal-gate",
+  "plugin_version": "0.1.0",
+  "description": "把 signal-gate 筛出来的急事和汇总送进 Linger，原始信号留在本地。",
+  "platforms": ["macos", "linux"],
+  "allowed_env": [
+    { "key": "SIGNAL_GATE_URL", "label": "signal-gate 地址（本机）", "secret": false, "required": false, "placeholder": "http://127.0.0.1:8787" }
+  ],
+  "channels": [
+    { "id": "alerts", "name": "急事与汇总", "transport": "stdio", "command": "channel.mjs", "capabilities": ["text"] }
+  ]
+}

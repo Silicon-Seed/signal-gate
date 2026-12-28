@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { normalize, type SignalEvent } from '../event.ts';
 
 const MAX_BODY = 64 * 1024;
+const LOCAL_HOST = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
 const MAX_IMAGE_BODY = 6 * 1024 * 1024;
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
@@ -58,7 +59,8 @@ function readJson(req: IncomingMessage, limit = MAX_BODY): Promise<Record<string
 }
 
 export function serve(port: number, host: string, onEvent: (e: SignalEvent) => void,
-  onChat: (text: string) => Promise<string>, onImage?: (e: SignalEvent, url: string) => void): Server {
+  onChat: (text: string) => Promise<string>, onImage?: (e: SignalEvent, url: string) => void,
+  onOutbox?: (after: string) => unknown): Server {
   const server = createServer(async (req, res) => {
     const send = (code: number, obj: unknown) => {
       res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -67,6 +69,11 @@ export function serve(port: number, host: string, onEvent: (e: SignalEvent) => v
     const local = LOOPBACK.has(req.socket.remoteAddress ?? '');
     try {
       if (req.method === 'GET' && req.url === '/health') return send(200, { ok: true });
+      // 提醒内容只给本机读
+      if (req.method === 'GET' && req.url?.startsWith('/outbox') && onOutbox) {
+        if (!local || !LOCAL_HOST.test(req.headers.host ?? '')) return send(403, { error: 'local only' });
+        return send(200, { item: onOutbox(new URL(req.url, 'http://local').searchParams.get('after') ?? '') });
+      }
       if (req.method !== 'POST') return send(404, { error: 'not found' });
       // 要求 JSON 类型，网页跨站脚本就没法偷偷发请求
       if (!req.headers['content-type']?.startsWith('application/json')) return send(415, { error: 'json only' });
@@ -81,7 +88,7 @@ export function serve(port: number, host: string, onEvent: (e: SignalEvent) => v
       }
       if (req.url === '/chat') {
         // 聊天只许本机用，即使端口开放给了局域网里的传感器
-        if (!local || !/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(req.headers.host ?? '')) {
+        if (!local || !LOCAL_HOST.test(req.headers.host ?? '')) {
           return send(403, { error: 'local only' });
         }
         const body = await readJson(req);

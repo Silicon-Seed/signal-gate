@@ -10,6 +10,7 @@ import { watchSerial } from './adapters/serial.ts';
 import { Agent, type Decision } from './agent.ts';
 import { describe } from './decide.ts';
 import { FakeModel, OpenAIModel, type Model } from './model.ts';
+import { Outbox } from './outbox.ts';
 import { inQuietHours } from './rules.ts';
 import { Store } from './store.ts';
 
@@ -47,9 +48,11 @@ try {
   if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
 }
 
+const outbox = new Outbox(); // 给 Linger 插件取
 agent.onDecision = (d: Decision) => {
   if (d.route !== 'now') return;
   console.log(`\n【提醒】${describe(d.event)}（${d.reason}）`);
+  outbox.add(`【提醒】${describe(d.event)}（${d.reason}）`);
   if (values.notify) {
     // 文字作为参数传入，不拼进脚本
     execFile('osascript', ['-e', 'on run argv', '-e', 'display notification (item 1 of argv) with title "signal-gate"',
@@ -64,7 +67,7 @@ async function chat(text: string): Promise<string> {
   return answer.text;
 }
 
-const server = serve(Number(values.port), values.host, (e) => agent.ingest(e), chat, (e, url) => agent.ingestImage(e, url));
+const server = serve(Number(values.port), values.host, (e) => agent.ingest(e), chat, (e, url) => agent.ingestImage(e, url), (after) => outbox.next(after));
 const stops: (() => void)[] = [];
 if (values.macos) stops.push(watchMac((e) => agent.ingest(e)));
 if (values.serial) stops.push(watchSerial(values.serial, (e) => agent.ingest(e)));
@@ -76,7 +79,10 @@ if (every > 0) {
     // 静默时段里不主动打扰，攒到时段结束
     if (inQuietHours(agent.rules.quiet, agent.hour())) return;
     const text = await agent.summarize();
-    if (text) console.log(`\n【汇总】\n${text}`);
+    if (text) {
+      console.log(`\n【汇总】\n${text}`);
+      outbox.add(`【汇总】\n${text}`);
+    }
   }, every * 60_000);
   stops.push(() => clearInterval(timer));
 }

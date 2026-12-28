@@ -70,11 +70,11 @@ curl -X POST http://127.0.0.1:8787/ingest -H 'Content-Type: application/json' \
 
 见 [实验报告](docs/report.md)、[评测办法](docs/evaluation.md)、[赛题要求对照](docs/checklist.md)。
 
-架构和取舍见 [docs/architecture.md](docs/architecture.md)。
+架构和取舍见 [docs/architecture.md](docs/architecture.md)。接入 Linger 见 [integrations/linger](integrations/linger/README.md)（实验性）。
 
 ## 现状
 
 - 固件**还没有在真实板子上运行过**，也还没有在虚拟板上验证。
 - 回放数据和标注是一方编写的初稿，需要复核。
 - 图像判断还没有做准确率评测。
-- 还没做：Linger 接入。
+- Linger 插件还没有在 Linger 里实测。
