@@ -2,3 +2,4 @@
 version = 1
 firmware = 'build/esp32-scale.ino.merged.bin'
 elf = 'build/esp32-scale.ino.elf'
+rfc2217ServerPort = 4001
