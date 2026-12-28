@@ -13,6 +13,7 @@
 ```bash
 npm run story    # 看演示
 npm test         # 跑测试
+npm run reproduce  # 一键复现：测试、演示、对照实验（设了 MODEL_NAME 就用真模型，约 20 分钟）
 ```
 
 ## 成绩

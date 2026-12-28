@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node src/cli.ts",
     "story": "node demo.ts",
+    "reproduce": "node scripts/reproduce.mjs",
     "test": "node --test test/*.test.ts",
     "demo": "node bench/run.ts --model fake --mode baseline --speed 20 && node bench/run.ts --model fake --mode ours --speed 20",
     "bench": "node bench/run.ts --model openai"
