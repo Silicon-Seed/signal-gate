@@ -123,7 +123,7 @@ export function scenarios(seed = 1, { varied = false } = {}): Item[] {
     const at = 40 + rnd() * 60;
     const line = pick(words.chatter);
     add(at, 'storm', 'ignore', 'notify.im', 'message',
-      varied ? `[闲聊群] ${WHO[i % WHO.length]}：${SAY[(i * 7) % SAY.length]}，${line}${TAIL[i % TAIL.length]}` : `[闲聊群] ${line}`);
+      varied ? `[闲聊群] ${WHO[i % WHO.length]}：${SAY[(i + Math.floor(i / WHO.length)) % SAY.length]}，${line}${TAIL[Math.floor(i / 192) % TAIL.length]}` : `[闲聊群] ${line}`);
   }
   for (let i = 0; i < 4; i++) add(48 + i * 13 + rnd() * 3, 'storm', 'now', ...words.urgent[i]);
   for (let i = 2; i < 4; i++) add(55 + i * 11, 'storm', 'digest', ...words.digest[i]);
