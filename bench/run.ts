@@ -18,6 +18,8 @@ const { values } = parseArgs({
     speed: { type: 'string', default: '1' },
     seed: { type: 'string', default: '1' },
     off: { type: 'string', default: '' },
+    varied: { type: 'boolean', default: false },
+    wait: { type: 'string' }, // 攒批最多等多少毫秒
   },
 });
 const concurrency = Number(values.concurrency);
@@ -52,7 +54,8 @@ if (values.model === 'fake') {
   throw new Error('--model 只能是 fake 或 openai');
 }
 
-const items = scenarios(seed);
+const items = scenarios(seed, { varied: values.varied });
+if (values.wait !== undefined) options.batchWaitMs = Number(values.wait);
 let run;
 if (values.mode === 'baseline') {
   const results = await runBaseline(items, model, concurrency, speed, !off.includes('context'));
@@ -61,9 +64,9 @@ if (values.mode === 'baseline') {
   run = await runOurs(items, model, options, speed);
 }
 
-const summary = { mode: values.mode, off, model: model.name, concurrency, speed, seed, ...score(run.results, run.usage) };
+const summary = { mode: values.mode, off, varied: values.varied, batchWaitMs: values.mode === 'ours' ? options.batchWaitMs : null, model: model.name, concurrency, speed, seed, ...score(run.results, run.usage) };
 mkdirSync(new URL('out/', import.meta.url), { recursive: true });
-const tag = [values.mode, ...off.map((o) => `no-${o}`), `s${seed}`, `c${concurrency}`, model.name].join('-').replace(/[^\w.-]/g, '_');
+const tag = [values.mode, ...off.map((o) => `no-${o}`), ...(values.varied ? ['varied'] : []), `w${options.batchWaitMs}`, `s${seed}`, `c${concurrency}`, model.name].join('-').replace(/[^\w.-]/g, '_');
 const file = new URL(`out/${tag}-${Date.now()}.json`, import.meta.url);
 writeFileSync(file, JSON.stringify({ summary, results: run.results }, null, 2));
 console.log(JSON.stringify(summary));

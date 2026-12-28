@@ -60,6 +60,14 @@ test('开发集和测试集措辞不同', () => {
   assert.equal(texts(1).filter((v) => texts(2).includes(v)).length, 0);
 });
 
+test('varied 数据里群聊几乎不重复，标注不变', () => {
+  const plain = scenarios(1);
+  const varied = scenarios(1, { varied: true });
+  assert.equal(varied.length, plain.length);
+  const chatter = varied.flatMap((i) => (i.type === 'event' && String(i.event.value).startsWith('[闲聊群]') ? [i.event.value] : []));
+  assert.ok(new Set(chatter).size > 250);
+});
+
 test('基线：每一项正好调用一次模型', async () => {
   const items = scenarios(1);
   const results = await runBaseline(items, new FakeModel(2000), 1, 2000);

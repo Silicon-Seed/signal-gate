@@ -85,7 +85,14 @@ const TEST: Words = {
   questions: ['有啥我得马上处理的？', '给我推荐一部电影', '群里聊了什么？', '最要紧的是哪件？', '剩下那些帮我归纳下', '简单说下刚才发生了什么'],
 };
 
-export function scenarios(seed = 1): Item[] {
+// varied：群聊每句话都不一样，去重帮不上忙。这是看到第一轮结果之后追加的更难测试。
+const WHO = ['阿杰', '小林', '老周', '大雄', '可可', '阿梅', '小马', '冬冬', '木子', '阿强', '婷婷', '老郭'];
+const SAY = ['刚看到一家新开的面馆', '这周的球赛太刺激了', '地铁今天好挤', '有人试过那个新游戏吗', '周末天气好像不错',
+  '我家猫又把杯子推下去了', '这部剧结局看不懂', '咖啡喝多了睡不着', '快递盒子堆成山了', '健身卡又闲置了',
+  '楼下奶茶店排长队', '手机壳想换个颜色', '昨晚做了个怪梦', '耳机找不到了', '空调遥控器没电了', '想去海边走走'];
+const TAIL = ['', '哈哈', '你们呢', '笑死', '真的', '绝了'];
+
+export function scenarios(seed = 1, { varied = false } = {}): Item[] {
   const words = seed % 2 === 1 ? DEV : TEST;
   const rnd = random(seed);
   const pick = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
@@ -112,7 +119,12 @@ export function scenarios(seed = 1): Item[] {
   add(33, 'daily', 'digest', ...words.digest[1]);
 
   // 风暴 40–100 秒：群聊刷屏，里面混着要紧事
-  for (let i = 0; i < 300; i++) add(40 + rnd() * 60, 'storm', 'ignore', 'notify.im', 'message', `[闲聊群] ${pick(words.chatter)}`);
+  for (let i = 0; i < 300; i++) {
+    const at = 40 + rnd() * 60;
+    const line = pick(words.chatter);
+    add(at, 'storm', 'ignore', 'notify.im', 'message',
+      varied ? `[闲聊群] ${WHO[i % WHO.length]}：${SAY[(i * 7) % SAY.length]}，${line}${TAIL[i % TAIL.length]}` : `[闲聊群] ${line}`);
+  }
   for (let i = 0; i < 4; i++) add(48 + i * 13 + rnd() * 3, 'storm', 'now', ...words.urgent[i]);
   for (let i = 2; i < 4; i++) add(55 + i * 11, 'storm', 'digest', ...words.digest[i]);
   for (let i = 0; i < 10; i++) add(40 + rnd() * 60, 'storm', 'ignore', 'notify.im', 'message', pick(words.ads));
