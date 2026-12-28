@@ -84,16 +84,16 @@ test('incremental 只往后追加；超过上限才整理进台账', () => {
   assert.match(third, /事情9/);
 });
 
-test('Agent 按选项整理背景，用户描述可换，默认不变', async () => {
+test('Agent 按选项整理背景，用户描述可换', async () => {
   const seen: Message[][] = [];
   const model = () => new FakeModel(1000, (m) => (seen.push(m), '好的'));
-  const before = new Agent(model());
+  const before = new Agent(model(), { context: 'recent' });
   before.ingest(normalize({ source: 'hw.smoke', kind: 'alarm', value: '烟雾' }));
   await before.chat('怎么了');
   assert.equal(textOf(seen[0][0]), `${PROFILE}\n回答用户的问题，简短。\n最近值得注意的信号：\n- 【要紧】hw.smoke alarm 烟雾`);
   assert.equal(PROFILE, profileOf(PERSONA));
 
-  const after = new Agent(model(), { context: 'ledger', profile: profileOf('用户是一名学生。') });
+  const after = new Agent(model(), { profile: profileOf('用户是一名学生。') });
   after.ingest(normalize({ source: 'hw.smoke', kind: 'alarm', value: '烟雾' }));
   await after.chat('怎么了');
   assert.match(textOf(seen[1][0]), /用户是一名学生。\n分类标准[\s\S]*信号台账/);

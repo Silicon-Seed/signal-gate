@@ -31,7 +31,7 @@ export const DEFAULTS: Options = {
   dedupeWindowMs: 60_000,
   localTriage: true,
   chatPriority: true,
-  context: 'recent',
+  context: 'ledger',
   profile: PROFILE,
 };
 
