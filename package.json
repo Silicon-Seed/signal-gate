@@ -1,0 +1,12 @@
+{
+  "name": "signal-gate",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "demo": "node bench/run.ts --model fake --speed 50",
+    "bench": "node bench/run.ts --model openai"
+  }
+}
