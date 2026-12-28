@@ -19,6 +19,8 @@ const { values } = parseArgs({
     seed: { type: 'string', default: '1' },
     off: { type: 'string', default: '' },
     varied: { type: 'boolean', default: false },
+    hints: { type: 'boolean', default: false }, // 只对 ours 有效，见 agent.ts
+    recheck: { type: 'boolean', default: false },
     wait: { type: 'string' }, // 攒批最多等多少毫秒
     'busy-wait': { type: 'string' }, // 消息密集时最多等多少毫秒
   },
@@ -31,7 +33,9 @@ if (!(speed > 0)) throw new Error('--speed 要大于 0');
 if (values.mode !== 'baseline' && values.mode !== 'ours') throw new Error('--mode 只能是 baseline 或 ours');
 
 const off = values.off ? values.off.split(',') : [];
-const options: Options = { ...DEFAULTS, concurrency };
+const options: Options = { ...DEFAULTS, concurrency, urgentHints: values.hints, recheck: values.recheck };
+const fixes = [...(values.hints ? ['hints'] : []), ...(values.recheck ? ['recheck'] : [])];
+if (fixes.length && values.mode !== 'ours') throw new Error('--hints 和 --recheck 只能配 --mode ours');
 for (const name of off) {
   if (name === 'context' && values.mode === 'baseline') continue;
   if (name === 'dedupe') options.dedupeWindowMs = 0;
@@ -66,9 +70,9 @@ if (values.mode === 'baseline') {
   run = await runOurs(items, model, options, speed);
 }
 
-const summary = { mode: values.mode, off, varied: values.varied, batchWaitMs: values.mode === 'ours' ? options.batchWaitMs : null, busyWaitMs: values.mode === 'ours' ? options.busyWaitMs : null, model: model.name, concurrency, speed, seed, ...score(run.results, run.usage) };
+const summary = { mode: values.mode, off, fixes, varied: values.varied, batchWaitMs: values.mode === 'ours' ? options.batchWaitMs : null, busyWaitMs: values.mode === 'ours' ? options.busyWaitMs : null, model: model.name, concurrency, speed, seed, ...score(run.results, run.usage) };
 mkdirSync(new URL('out/', import.meta.url), { recursive: true });
-const tag = [values.mode, ...off.map((o) => `no-${o}`), ...(values.varied ? ['varied'] : []), `w${options.batchWaitMs}`, `b${options.busyWaitMs}`, `s${seed}`, `c${concurrency}`, model.name].join('-').replace(/[^\w.-]/g, '_');
+const tag = [values.mode, ...off.map((o) => `no-${o}`), ...fixes, ...(values.varied ? ['varied'] : []), `w${options.batchWaitMs}`, `b${options.busyWaitMs}`, `s${seed}`, `c${concurrency}`, model.name].join('-').replace(/[^\w.-]/g, '_');
 const file = new URL(`out/${tag}-${Date.now()}.json`, import.meta.url);
 writeFileSync(file, JSON.stringify({ summary, results: run.results }, null, 2));
 // 假模型不做判断，打印它的漏报和延迟只会让人误会，所以只报流程本身的数

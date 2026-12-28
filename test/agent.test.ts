@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { Agent } from '../src/agent.ts';
 import { normalize } from '../src/event.ts';
 import { FakeModel, type Message } from '../src/model.ts';
-import { parseCommand, Rules } from '../src/rules.ts';
+import { isUrgentHint, parseCommand, Rules } from '../src/rules.ts';
 import { Store } from '../src/store.ts';
 import { batchList, parseBatch } from '../src/decide.ts';
 import { looksLikeRule, parseDrafts } from '../src/nlrules.ts';
@@ -208,3 +208,57 @@ test('重启后：没汇总的事还在；没处理完的告警直接提醒，�
   third.close();
 });
 
+
+const from = (source: string, value: string) => normalize({ id: value, source, kind: 'message', value });
+
+test('urgentHints：只认快开始的日程和正在等人的消息，默认关闭', async () => {
+  const yes = [from('notify.calendar', '[日程] 评审会 10分钟后开始'), from('notify.calendar', '[日程] 登机口即将关闭'), from('notify.im', '[同事] 会议室都在等你了'), from('notify.im', '[朋友] 我在楼下等你')];
+  const no = [
+    from('notify.calendar', '[日程] 90分钟后开始培训'), from('notify.calendar', '[日程] 下周三开始报名'),
+    from('notify.mail', '[商城] 活动即将结束'), from('notify.im', '[群] 就等你了'),
+    from('notify.im', '[朋友] 等你有空聊'), from('notify.im', '[朋友] 明天我在楼下等你'), from('notify.im', '[朋友] 红包就差你了'),
+  ];
+  assert.deepEqual(yes.map(isUrgentHint), yes.map(() => true));
+  assert.deepEqual(no.map(isUrgentHint), no.map(() => false));
+  const on = new Agent(new FakeModel(1000, answer), { urgentHints: true });
+  const off = new Agent(new FakeModel(1000, answer));
+  on.ingest(yes[0]);
+  off.ingest(yes[0]);
+  assert.equal(on.decisions[0]?.route, 'now');
+  assert.equal(off.decisions.length, 0);
+  await off.drain();
+});
+
+/** 批量一律放进汇总；单条复查时带“急”的升为立刻 */
+const lazy = (messages: Message[]) => {
+  if (messages[0].content.includes('编号的一批')) {
+    return JSON.stringify({ now: [], digest: messages[1].content.split('\n').filter((l) => /^\d/.test(l)).map((l) => Number(l.split('.')[0])) });
+  }
+  if (messages[0].content.includes('"route"')) return JSON.stringify({ route: messages[1].content.includes('急') ? 'now' : 'ignore' });
+  return '好的';
+};
+
+test('recheck：只复查带时间或催促的汇总项，只升不降，默认关闭', async () => {
+  for (const recheck of [true, false]) {
+    const agent = new Agent(new FakeModel(1000, lazy), { recheck });
+    for (const v of ['急事', '今天交表', '版本更新']) agent.ingest(msg(v));
+    await agent.drain();
+    const routes = Object.fromEntries(agent.decisions.map((d) => [d.event.id, d.route]));
+    assert.deepEqual(routes, { 急事: recheck ? 'now' : 'digest', 今天交表: 'digest', 版本更新: 'digest' });
+    assert.equal(agent.decisions.length, 3);
+    assert.equal(agent.usage.calls, recheck ? 3 : 1);
+  }
+});
+
+test('recheck：聊天能插到复查前面，被打断的复查会重做', async () => {
+  const agent = new Agent(new FakeModel(20, lazy), { recheck: true, batchWaitMs: 1 });
+  agent.ingest(msg('急事一'));
+  agent.ingest(msg('急事二'));
+  const done = agent.drain();
+  while (agent.usage.calls < 1) await sleep(1);
+  await agent.chat('你好');
+  assert.equal(agent.decisions.length, 0);
+  await done;
+  assert.equal(agent.usage.abortedCalls, 1);
+  assert.deepEqual(agent.decisions.map((d) => d.route), ['now', 'now']);
+});

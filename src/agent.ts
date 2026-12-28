@@ -1,10 +1,10 @@
 // 事件先本地过滤，剩下的攒批交给模型；聊天永远优先。
 import { createContext, type ContextBuilder, type Strategy } from './context.ts';
-import { batchMessages, chatMessages, describe, digestMessages, imageMessages, parseBatch, parseRoute, PROFILE, type Route } from './decide.ts';
+import { batchMessages, chatMessages, decisionMessages, describe, digestMessages, imageMessages, parseBatch, parseRoute, PROFILE, type Route } from './decide.ts';
 import type { SignalEvent } from './event.ts';
 import { textOf, type Message, type Model, type Reply } from './model.ts';
 import { looksLikeRule, parseDrafts, ruleMessages } from './nlrules.ts';
-import { inQuietHours, isAlarm, isRoutine, parseCommand, Rules, type Command } from './rules.ts';
+import { inQuietHours, isAlarm, isRoutine, isUrgentHint, needsRecheck, parseCommand, Rules, type Command } from './rules.ts';
 import type { Store } from './store.ts';
 
 export interface Options {
@@ -15,6 +15,8 @@ export interface Options {
   dedupeWindowMs: number; // 0 表示不去重
   localTriage: boolean; // 常规读数不问模型
   chatPriority: boolean;
+  urgentHints: boolean; // 两类明摆着要马上看的通知本地直接提醒，见 rules.ts
+  recheck: boolean; // 批量判成汇总、又带时间或催促的，再单条问一次
   context: Strategy; // 聊天时背景怎么整理，见 context.ts
   profile: string; // 系统提示开头，见 decide.ts 的 profileOf
 }
@@ -31,6 +33,8 @@ export const DEFAULTS: Options = {
   dedupeWindowMs: 60_000,
   localTriage: true,
   chatPriority: true,
+  urgentHints: false,
+  recheck: false,
   context: 'ledger',
   profile: PROFILE,
 };
@@ -60,6 +64,7 @@ export interface Usage {
 interface Waiting {
   event: SignalEvent;
   arrived: number;
+  preempted?: boolean; // 复查被打断过就不再打断
 }
 
 interface ChatJob {
@@ -83,6 +88,7 @@ export class Agent {
   private store: Store | null;
   private buffer: Waiting[] = [];
   private chats: ChatJob[] = [];
+  private rechecks: Waiting[] = [];
   private seen = new Map<string, number>();
   private running = 0;
   private background: { stop: AbortController; preemptible: boolean } | null = null;
@@ -143,6 +149,7 @@ export class Agent {
         return this.decide(item, 'ignore', '短时间内重复');
       }
     }
+    if (this.options.urgentHints && isUrgentHint(event)) return this.decide(item, 'now', '本地规则：马上要处理');
     this.buffer.push(item);
     this.pump();
   }
@@ -199,7 +206,7 @@ export class Agent {
         return { text: `我理解成：\n${lines.join('\n')}\n不对的话说“撤销”。`, firstTokenMs: ms, totalMs: ms };
       }
     }
-    const reply = await this.ask(chatMessages(question, this.memory.build(this.buffer.map((w) => w.event)), this.options.profile), 200);
+    const reply = await this.ask(chatMessages(question, this.memory.build([...this.rechecks, ...this.buffer].map((w) => w.event)), this.options.profile), 200);
     return { text: reply.text, firstTokenMs: reply.firstTokenMs, totalMs: performance.now() - asked };
   }
 
@@ -276,7 +283,7 @@ export class Agent {
 
     while (this.running < concurrency) {
       // 不开优先级时，聊天要等后台攒的事先处理完
-      if (this.chats.length && (chatPriority || !this.buffer.length)) {
+      if (this.chats.length && (chatPriority || (!this.buffer.length && !this.rechecks.length))) {
         void this.runChat(this.chats.shift()!);
         continue;
       }
@@ -286,6 +293,12 @@ export class Agent {
       if (image) {
         this.images.delete(image.event.source);
         void this.runImage(image);
+        continue;
+      }
+      // 复查的比缓冲里的到得早，可能是急事，排在下一批前面
+      const again = this.rechecks.shift();
+      if (again) {
+        void this.runRecheck(again);
         continue;
       }
       if (!this.buffer.length) break;
@@ -298,7 +311,7 @@ export class Agent {
       void this.runBatch(this.buffer.splice(0, batchSize));
     }
 
-    if (!this.running && !this.restoring.length && !this.buffer.length && !this.chats.length && !this.images.size) {
+    if (!this.running && !this.restoring.length && !this.buffer.length && !this.rechecks.length && !this.chats.length && !this.images.size) {
       this.idle.splice(0).forEach((done) => done());
     }
   }
@@ -326,6 +339,7 @@ export class Agent {
       if (!result) throw new Error('unreadable reply');
       batch.forEach((item, i) => {
         if (result.now.has(i + 1)) this.decide(item, 'now', '模型判断要立刻处理');
+        else if (result.digest.has(i + 1) && this.options.recheck && needsRecheck(item.event)) this.rechecks.push(item);
         else if (result.digest.has(i + 1)) this.decide(item, 'digest', '模型判断可以晚点看');
         else this.decide(item, 'ignore', '模型判断可以忽略');
       });
@@ -368,6 +382,32 @@ export class Agent {
       } else {
         this.usage.failedBatches++;
         this.decide(item, 'digest', `看图失败：${(err as Error).message.slice(0, 60)}`);
+      }
+    } finally {
+      this.background = null;
+      this.running--;
+      this.pump();
+    }
+  }
+
+  /** 单条复查，只会从汇总升到立刻；答不上来就维持汇总 */
+  private async runRecheck(item: Waiting): Promise<void> {
+    this.running++;
+    const stop = new AbortController();
+    this.background = { stop, preemptible: !item.preempted };
+    const messages = decisionMessages(item.event, [], this.options.profile);
+    try {
+      const reply = await this.call(messages, 100, stop.signal);
+      if (parseRoute(reply.text) === 'now') this.decide(item, 'now', '单条复查要立刻处理');
+      else this.decide(item, 'digest', '模型判断可以晚点看');
+    } catch (err) {
+      if (stop.signal.aborted) {
+        this.usage.abortedCalls++;
+        this.usage.wastedTokensEstimate += Math.ceil(messages.reduce((n, m) => n + textOf(m).length, 0) / 2);
+        this.rechecks.unshift({ ...item, preempted: true });
+      } else {
+        this.usage.failedBatches++;
+        this.decide(item, 'digest', `复查没答上来：${(err as Error).message.slice(0, 60)}`);
       }
     } finally {
       this.background = null;

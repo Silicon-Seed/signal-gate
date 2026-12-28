@@ -1,6 +1,8 @@
 // 急不急判得准不准（刁钻题）。用法：node bench/judge-eval.ts [--heldout] [--repeat 3]
+//       只跑开发题：--compare 比较四种（原样、+hints、+recheck、都开）；--hints / --recheck 只跑指定的一种
 // 回放里的急事措辞直白，这里换成“急但不明说”和“看着急其实不急”。标准答案在看到模型输出之前写好。
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { Agent } from '../src/agent.ts';
 import { batchMessages, decisionMessages, parseBatch, parseRoute } from '../src/decide.ts';
 import { normalize, type SignalEvent } from '../src/event.ts';
 import { OpenAIModel } from '../src/model.ts';
@@ -82,6 +84,32 @@ const items = cases.map((_, i) => cases[(i * 7) % cases.length]).map(({ c: [kind
   urgent,
   event: normalize({ id: `j${i}`, source: `notify.${kind}`, kind: 'message', value: text }) as SignalEvent,
 }));
+
+// 用真正的 Agent 跑（每批 8 条），打乱顺序和 --tune 一样
+const flags = { hints: process.argv.includes('--hints'), recheck: process.argv.includes('--recheck') };
+if (flags.hints || flags.recheck || process.argv.includes('--compare')) {
+  if (heldout) throw new Error('留出题不用来调参');
+  const variants = process.argv.includes('--compare')
+    ? [[false, false], [true, false], [false, true], [true, true]]
+    : [[flags.hints, flags.recheck]];
+  for (const [urgentHints, recheck] of variants) {
+    let missed = 0, falseAlarm = 0, tokens = 0, failed = 0;
+    for (const step of [7, 11, 13]) {
+      const order = items.map((_, i) => items[(i * step) % items.length]);
+      const agent = new Agent(model, { urgentHints, recheck, batchSize: 8, batchWaitMs: 600_000, busyWaitMs: 600_000, dedupeWindowMs: 0 });
+      for (const x of order) agent.ingest(x.event);
+      await agent.drain();
+      const now = new Set(agent.decisions.filter((d) => d.route === 'now').map((d) => d.event.id));
+      missed += order.filter((x) => x.urgent && !now.has(x.event.id)).length;
+      falseAlarm += order.filter((x) => !x.urgent && now.has(x.event.id)).length;
+      tokens += agent.usage.promptTokens + agent.usage.completionTokens;
+      failed += agent.usage.failedBatches;
+    }
+    const label = [urgentHints && 'hints', recheck && 'recheck'].filter(Boolean).join('+') || 'baseline';
+    console.log(JSON.stringify({ label, missed: `${missed}/36`, falseAlarm: `${falseAlarm}/36`, tokens, failed }));
+  }
+  process.exit(0);
+}
 
 // --tune：只在开发题上比较几种攒批写法，打乱三种顺序取合计
 if (process.argv.includes('--tune')) {

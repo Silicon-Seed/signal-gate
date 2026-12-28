@@ -27,6 +27,25 @@ function matches(rule: Rule, e: SignalEvent): boolean {
   return Boolean(rule.source || rule.keyword);
 }
 
+// 日历：时间紧挨着（N≤60 分钟后、马上、即将），后面跟着开始或关闭
+const SOON = /(?:(?<![\d一二两三四五六七八九十百])(?:[1-5]?\d|60|[一两二三四五六七八九十]{1,3})分钟后|马上|即将)[^，。；,;]{0,8}(?:开始|开会|关闭|截止|结束)/;
+// 消息：有人此刻在等用户。“等你”后面必须断句，“等你有空”“等你的好消息”不算
+const WAITING = /(?:就差|就等|都在等|正在等|在等着?|等着|门口等|门外等|楼下等|外面等)你(?:一个人?)?(?:了|呢|啊)?(?=$|[，。！!,.~～\s])/;
+// 群聊、广告、否定、说的是别的时间：一律交给模型
+const NOT_NOW = /^\[[^\]]*群|不用|别|没|不必|下次|改天|有空|明天|后天|昨|上次|下个|下周|周[一二三四五六日天末]|[\d一二两三四五六七八九十]点|优惠|红包|秒杀|限时|抢|领取|开黑|组队|拼单|砍/;
+
+/** 不问模型就能认定要马上提醒的两类通知。宁可漏掉，不可乱报 */
+export function isUrgentHint(e: SignalEvent): boolean {
+  const text = String(e.value ?? '');
+  if (e.source === 'notify.calendar') return SOON.test(text);
+  return e.source === 'notify.im' && WAITING.test(text) && !NOT_NOW.test(text);
+}
+
+/** 带时间或催促字眼，模型放进汇总的话值得单独再问一次。只决定问不问，宽一点没关系 */
+export function needsRecheck(e: SignalEvent): boolean {
+  return /[\d一二两三四五六七八九十半几]\s*(?:分钟|个?小时|点|[:：]\d)|今天|今晚|下班前|现在|马上|立刻|立即|赶紧|尽快|即将|快点|快来|速回|速来|急|催|等|截止|到期|过期/.test(String(e.value ?? ''));
+}
+
 export function inQuietHours(quiet: { from: number; to: number } | null, hour: number): boolean {
   if (!quiet) return false;
   return quiet.from < quiet.to ? hour >= quiet.from && hour < quiet.to : hour >= quiet.from || hour < quiet.to;
