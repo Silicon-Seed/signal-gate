@@ -20,9 +20,11 @@
 | 一键复现 | 🟡 | `npm test`、`npm run story`；已在另一台 Mac（M4，Node 26）上用从 GitHub 新下载的代码跑通测试和演示；真模型评测需自备模型，未换机复现 |
 | 失败案例分析 | ✅ | `docs/report.md`，含刁钻题漏报 |
 | 急事判断质量 | 🟡 | 刁钻题漏 3/24（一条一判 0/24） |
-| 演示视频 | ⬜ | 可录 `node demo.ts`（接真模型） |
+| 演示视频 | ⬜ | 脚本见 `docs/demo-script.md`，需队员录制 |
 | GitHub 和魔搭同步开源 | 🟡 | GitHub 已公开；**缺魔搭仓库和许可证** |
 | 接入 Linger（可选） | 🟡 | `integrations/linger/`，按公开接口写并有模拟测试；**未在 Linger 里实测** |
+
+| 个人贡献说明 | ⬜ | 模板 `docs/contribution.md`，需队员填写 |
 
 ## 需要队员做的
 
