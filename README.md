@@ -10,6 +10,7 @@
 
 ```bash
 npm test                 # 单元测试，不需要模型
+npm run story            # 一分钟演示：刷屏、急事插队、一句话改规则
 npm run demo             # 假模型跑一遍对比流程（数字不是实验结果）
 node src/cli.ts --macos  # 常驻运行（假模型），直接打字聊天
 ```
@@ -39,7 +40,7 @@ curl -X POST http://127.0.0.1:8787/ingest -H 'Content-Type: application/json' \
 | `汇总` | 看攒下的不急的事 |
 | 其他话 | 正常聊天 |
 
-这些常见说法直接解析，不花模型调用；更复杂的说法目前会当普通聊天处理。
+这些常见说法直接解析，不花模型调用；换种说法（如“要是老板找我就立刻叫我”）由模型理解，并回显理解结果供确认。还支持“晚上11点到早上8点别打扰我”，静默时段内安全告警照常提醒。
 
 ## 怎么处理一条信号
 
@@ -67,6 +68,8 @@ curl -X POST http://127.0.0.1:8787/ingest -H 'Content-Type: application/json' \
 测试数据上（合成回放，Qwen3.5-9B）：8 件急事 0 漏报，约 1.4 秒提醒，聊天约 0.3 秒开始回话；Token 比“来一条调一次”省 77%–93%（难场景低于 80% 目标）。数据与标注尚未经复核。
 
 见 [实验报告](docs/report.md) 和 [评测办法](docs/evaluation.md)。
+
+架构和取舍见 [docs/architecture.md](docs/architecture.md)。
 
 ## 现状
 
