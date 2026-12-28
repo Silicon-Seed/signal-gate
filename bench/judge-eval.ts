@@ -112,6 +112,41 @@ if (process.argv.includes('--tune')) {
     }
     console.log(JSON.stringify({ label, missed: `${missed}/36`, falseAlarm: `${falseAlarm}/36`, tokens }));
   }
+  for (const way of ['逐条给结论', '汇总项再单独复查']) {
+    let missed = 0, falseAlarm = 0, tokens = 0;
+    for (const step of [7, 11, 13]) {
+      const order = items.map((_, i) => items[(i * step) % items.length]);
+      for (let i = 0; i < order.length; i += 8) {
+        const group = order.slice(i, i + 8);
+        const messages = batchMessages(group.map((x) => x.event));
+        if (way === '逐条给结论') {
+          messages[0] = { ...messages[0], content: String(messages[0].content).replace(/只输出 JSON，列出.*$/s, '按编号顺序给每一条一个字母，n=立刻提醒，d=晚点汇总，x=忽略。只输出 JSON，例如 {"r":"xdnx"}，字母个数必须等于条数。') };
+        }
+        const reply = await model.complete({ messages, maxTokens: 300 });
+        tokens += reply.promptTokens + reply.completionTokens;
+        const now = group.map(() => false);
+        if (way === '逐条给结论') {
+          const letters = /"r"\s*:\s*"([ndx, ]+)"/.exec(reply.text)?.[1].replace(/[, ]/g, '') ?? '';
+          group.forEach((_, n) => { now[n] = letters[n] === 'n'; });
+        } else {
+          const parsed = parseBatch(reply.text, group.length);
+          for (let n = 0; n < group.length; n++) {
+            now[n] = parsed?.now.has(n + 1) ?? false;
+            if (!now[n] && parsed?.digest.has(n + 1)) {
+              const again = await model.complete({ messages: decisionMessages(group[n].event), maxTokens: 100 });
+              tokens += again.promptTokens + again.completionTokens;
+              now[n] = parseRoute(again.text) === 'now';
+            }
+          }
+        }
+        group.forEach((x, n) => {
+          if (x.urgent && !now[n]) missed++;
+          if (!x.urgent && now[n]) falseAlarm++;
+        });
+      }
+    }
+    console.log(JSON.stringify({ label: way, missed: `${missed}/36`, falseAlarm: `${falseAlarm}/36`, tokens }));
+  }
   process.exit(0);
 }
 
