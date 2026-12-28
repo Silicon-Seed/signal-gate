@@ -68,7 +68,7 @@ async function chat(text: string): Promise<string> {
   return answer.text;
 }
 
-const server = serve(Number(values.port), values.host, (e) => agent.ingest(e), chat);
+const server = serve(Number(values.port), values.host, (e) => agent.ingest(e), chat, (e, url) => agent.ingestImage(e, url));
 const stops: (() => void)[] = [];
 if (values.macos) stops.push(watchMac((e) => agent.ingest(e)));
 if (values.serial) stops.push(watchSerial(values.serial, (e) => agent.ingest(e)));

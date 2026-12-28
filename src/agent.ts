@@ -1,7 +1,7 @@
 // 事件先本地过滤，剩下的攒批交给模型；聊天永远优先。
-import { batchMessages, chatMessages, describe, parseBatch, type Route } from './decide.ts';
+import { batchMessages, chatMessages, describe, imageMessages, parseBatch, parseRoute, type Route } from './decide.ts';
 import type { SignalEvent } from './event.ts';
-import type { Message, Model, Reply } from './model.ts';
+import { textOf, type Message, type Model, type Reply } from './model.ts';
 import { looksLikeRule, parseDrafts, ruleMessages } from './nlrules.ts';
 import { inQuietHours, isAlarm, isRoutine, parseCommand, Rules, type Command } from './rules.ts';
 import type { Store } from './store.ts';
@@ -17,6 +17,7 @@ export interface Options {
 }
 
 const BUSY_BATCH = 3;
+const IMAGE_GAP_MS = 30_000; // 同一摄像头两次看图的最短间隔
 
 export const DEFAULTS: Options = {
   concurrency: 1,
@@ -83,6 +84,8 @@ export class Agent {
   private idle: (() => void)[] = [];
   private draining = false;
   private lastBatch = 0;
+  private images = new Map<string, Waiting & { url: string }>(); // 每个摄像头只留最新一张
+  private lookedAt = new Map<string, number>();
 
   constructor(model: Model, options: Partial<Options> = {}, store: Store | null = null) {
     this.model = model;
@@ -110,6 +113,18 @@ export class Agent {
       }
     }
     this.buffer.push(item);
+    this.pump();
+  }
+
+  /** 摄像头画面。太频繁的只记录，不看；排队时只看最新一张 */
+  ingestImage(event: SignalEvent, dataUrl: string): void {
+    if (this.store && !this.store.add(event)) return;
+    const item = { event, arrived: performance.now() };
+    const last = this.lookedAt.get(event.source);
+    if (last !== undefined && item.arrived - last < IMAGE_GAP_MS) return this.decide(item, 'log', '画面间隔太近，只记录');
+    const older = this.images.get(event.source);
+    if (older) this.decide(older, 'log', '被更新的画面替换');
+    this.images.set(event.source, { ...item, url: dataUrl });
     this.pump();
   }
 
@@ -208,7 +223,14 @@ export class Agent {
         continue;
       }
       // 并发 2 时后台最多占 1 个，另一个留给聊天
-      if (this.background || !this.buffer.length) break;
+      if (this.background) break;
+      const image = this.images.values().next().value;
+      if (image) {
+        this.images.delete(image.event.source);
+        void this.runImage(image);
+        continue;
+      }
+      if (!this.buffer.length) break;
       const waited = performance.now() - this.buffer[0].arrived;
       if (this.buffer.length < batchSize && waited < batchWaitMs && !this.draining) {
         this.timer = setTimeout(() => this.pump(), batchWaitMs - waited);
@@ -218,7 +240,7 @@ export class Agent {
       void this.runBatch(this.buffer.splice(0, batchSize));
     }
 
-    if (!this.running && !this.buffer.length && !this.chats.length) {
+    if (!this.running && !this.buffer.length && !this.chats.length && !this.images.size) {
       this.idle.splice(0).forEach((done) => done());
     }
   }
@@ -253,13 +275,41 @@ export class Agent {
     } catch (err) {
       if (stop.signal.aborted) {
         this.usage.abortedCalls++;
-        this.usage.wastedTokensEstimate += Math.ceil(messages.reduce((n, m) => n + m.content.length, 0) / 2);
+        this.usage.wastedTokensEstimate += Math.ceil(messages.reduce((n, m) => n + textOf(m).length, 0) / 2);
         this.buffer.unshift(...batch);
         this.preempted = true;
       } else {
         // 模型出错时宁可多给用户看，也不能悄悄丢掉
         this.usage.failedBatches++;
         batch.forEach((item) => this.decide(item, 'digest', `模型没答上来：${(err as Error).message.slice(0, 60)}`));
+      }
+    } finally {
+      this.background = null;
+      this.running--;
+      this.pump();
+    }
+  }
+
+  private async runImage(item: Waiting & { url: string }): Promise<void> {
+    this.running++;
+    const stop = new AbortController();
+    this.background = { stop, preemptible: true };
+    this.lookedAt.set(item.event.source, performance.now());
+    try {
+      const reply = await this.call(imageMessages(item.event, item.url), 100, stop.signal);
+      const summary = /"summary"\s*:\s*"([^"]{1,80})"/.exec(reply.text)?.[1];
+      const event = summary ? { ...item.event, value: summary } : item.event;
+      this.decide({ ...item, event }, parseRoute(reply.text) ?? 'digest', summary ? '看图判断' : '模型没看懂画面');
+    } catch (err) {
+      if (stop.signal.aborted) {
+        // 聊天插队：放回去，有更新的画面就用更新的
+        this.usage.abortedCalls++;
+        this.lookedAt.delete(item.event.source);
+        if (!this.images.has(item.event.source)) this.images.set(item.event.source, item);
+        else this.decide(item, 'log', '被更新的画面替换');
+      } else {
+        this.usage.failedBatches++;
+        this.decide(item, 'digest', `看图失败：${(err as Error).message.slice(0, 60)}`);
       }
     } finally {
       this.background = null;

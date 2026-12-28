@@ -59,6 +59,7 @@ curl -X POST http://127.0.0.1:8787/ingest -H 'Content-Type: application/json' \
 | 硬件（局域网） | `POST /ingest`，兼容 `{device,type,value,unit}`；加 `--host 0.0.0.0` |
 | 硬件（USB / 虚拟板） | `--serial /dev/cu.xxx`，读固件打印的 `EVT {...}` 行 |
 | 本机状态 | `--macos`：前台应用、负载、磁盘不足 |
+| 摄像头 | `POST /snapshot` `{device,image}`（JPEG/PNG 的 base64），需要能看图的模型；同一设备 30 秒最多看一次，图片不落盘 |
 | 脚本和其他程序 | `POST /ingest`，`{source,kind,value}` |
 
 `--host 0.0.0.0` 时 `/ingest` 没有鉴权，只在可信局域网用；`/chat` 仍然只接受本机访问。
@@ -75,4 +76,5 @@ curl -X POST http://127.0.0.1:8787/ingest -H 'Content-Type: application/json' \
 
 - 固件**还没有在真实板子上运行过**，也还没有在虚拟板上验证。
 - 回放数据和标注是一方编写的初稿，需要复核。
-- 还没做：Linger 接入、摄像头画面理解。
+- 图像判断还没有做准确率评测。
+- 还没做：Linger 接入。

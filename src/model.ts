@@ -1,7 +1,14 @@
 // OpenAI 兼容接口，加一个不需要模型的假模型（测试和演示用）。
+export type Part = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+
 export interface Message {
   role: 'system' | 'user' | 'assistant';
-  content: string;
+  content: string | Part[];
+}
+
+/** 消息里的文字部分 */
+export function textOf(m: Message): string {
+  return typeof m.content === 'string' ? m.content : m.content.map((p) => (p.type === 'text' ? p.text : '')).join('');
 }
 
 export interface Request {
@@ -31,12 +38,12 @@ export class FakeModel implements Model {
   constructor(speed = 1, answer?: (messages: Message[]) => string) {
     this.speed = speed;
     this.answer = answer ?? ((messages) =>
-      messages[0].content.includes('编号的一批') ? '{"now":[],"digest":[]}' : '{"route":"digest","reason":"假模型"}');
+      textOf(messages[0]).includes('编号的一批') ? '{"now":[],"digest":[]}' : '{"route":"digest","reason":"假模型"}');
   }
 
   async complete({ messages, maxTokens, signal }: Request): Promise<Reply> {
     const started = performance.now();
-    const promptTokens = Math.ceil(messages.reduce((n, m) => n + m.content.length, 0) / 2);
+    const promptTokens = Math.ceil(messages.reduce((n, m) => n + textOf(m).length, 0) / 2);
     const completionTokens = Math.min(maxTokens, 30);
     await sleep((200 + promptTokens) / this.speed, signal);
     const firstTokenMs = performance.now() - started;

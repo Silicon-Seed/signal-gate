@@ -52,6 +52,13 @@ export function batchMessages(events: SignalEvent[], rulesText = ''): Message[] 
   ];
 }
 
+export function imageMessages(e: SignalEvent, dataUrl: string): Message[] {
+  return [
+    { role: 'system', content: `${PROFILE}\n看这张摄像头画面，只输出 JSON：{"summary":"画面里是什么，不超过30字","route":"now|digest|log|ignore"}` },
+    { role: 'user', content: [{ type: 'text', text: `来自 ${e.source} 的画面` }, { type: 'image_url', image_url: { url: dataUrl } }] },
+  ];
+}
+
 export function chatMessages(question: string, context: string): Message[] {
   return [
     { role: 'system', content: `${PROFILE}\n回答用户的问题，简短。\n${context}` },

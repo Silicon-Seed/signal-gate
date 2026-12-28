@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { PassThrough } from 'node:stream';
 import type { AddressInfo } from 'node:net';
-import { fromBody, serve } from '../src/adapters/http.ts';
+import { fromBody, imageFromBody, serve } from '../src/adapters/http.ts';
 import { readLines } from '../src/adapters/serial.ts';
 import type { SignalEvent } from '../src/event.ts';
 
@@ -34,4 +34,10 @@ test('网页接口：收事件、聊天、拒绝非 JSON', async (t) => {
   assert.equal((await post('/ingest', '{}', 'text/plain')).status, 415);
   assert.deepEqual(await (await post('/chat', '{"text":"在吗"}')).json(), { reply: '收到：在吗' });
   assert.equal(got.length, 1);
+});
+
+test('快照只接受 JPEG 和 PNG', () => {
+  assert.match(imageFromBody({ device: 'cam', image: 'iVBORw0KGgo=' }).url, /^data:image\/png/);
+  assert.throws(() => imageFromBody({ image: 'aGVsbG8=' }));
+  assert.throws(() => imageFromBody({ image: 'http://example.com/a.jpg' }));
 });

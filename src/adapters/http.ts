@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { normalize, type SignalEvent } from '../event.ts';
 
 const MAX_BODY = 64 * 1024;
+const MAX_IMAGE_BODY = 6 * 1024 * 1024;
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
 export function fromBody(body: Record<string, unknown>): SignalEvent {
@@ -19,16 +20,33 @@ export function fromBody(body: Record<string, unknown>): SignalEvent {
   return normalize(body);
 }
 
-function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+/** 摄像头固件的格式 {device, image}；只认 JPEG 和 PNG */
+export function imageFromBody(body: Record<string, unknown>): { event: SignalEvent; url: string } {
+  const raw = typeof body.image === 'string' ? body.image.trim() : '';
+  const match = /^(?:data:image\/(?:jpeg|jpg|png);base64,)?([A-Za-z0-9+/\s]+={0,2})$/.exec(raw);
+  if (!match) throw new Error('image must be base64 jpeg or png');
+  const data = match[1].replace(/\s+/g, '');
+  const type = data.startsWith('iVBOR') ? 'png' : data.startsWith('/9j/') ? 'jpeg' : null;
+  if (!type) throw new Error('image must be jpeg or png');
+  const event = normalize({
+    id: `img_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+    source: `hw.${String(body.device || 'camera')}`,
+    kind: 'snapshot',
+    value: '画面',
+  });
+  return { event, url: `data:image/${type};base64,${data}` };
+}
+
+function readJson(req: IncomingMessage, limit = MAX_BODY): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks: Buffer[] = [];
     req.on('data', (c: Buffer) => {
       size += c.length;
-      if (size <= MAX_BODY) chunks.push(c);
+      if (size <= limit) chunks.push(c);
     });
     req.on('end', () => {
-      if (size > MAX_BODY) return reject(new Error('body too large'));
+      if (size > limit) return reject(new Error('body too large'));
       try {
         resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
       } catch {
@@ -40,7 +58,7 @@ function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
 }
 
 export function serve(port: number, host: string, onEvent: (e: SignalEvent) => void,
-  onChat: (text: string) => Promise<string>): Server {
+  onChat: (text: string) => Promise<string>, onImage?: (e: SignalEvent, url: string) => void): Server {
   const server = createServer(async (req, res) => {
     const send = (code: number, obj: unknown) => {
       res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -54,6 +72,11 @@ export function serve(port: number, host: string, onEvent: (e: SignalEvent) => v
       if (!req.headers['content-type']?.startsWith('application/json')) return send(415, { error: 'json only' });
       if (req.url === '/ingest') {
         onEvent(fromBody(await readJson(req)));
+        return send(200, { ok: true });
+      }
+      if (req.url === '/snapshot' && onImage) {
+        const { event, url } = imageFromBody(await readJson(req, MAX_IMAGE_BODY));
+        onImage(event, url);
         return send(200, { ok: true });
       }
       if (req.url === '/chat') {

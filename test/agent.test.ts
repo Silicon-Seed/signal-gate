@@ -147,3 +147,16 @@ test('静默时段：不急的提醒改汇总，安全告警照常', async () =>
   await agent.drain();
   assert.deepEqual(agent.decisions.map((d) => d.route).sort(), ['digest', 'now']);
 });
+
+test('摄像头画面：看图判断、限制频率、图片不入库', async () => {
+  const agent = new Agent(new FakeModel(1000, () => '{"summary":"门口有陌生人","route":"now"}'));
+  const snap = (id: string) => normalize({ id, source: 'hw.cam', kind: 'snapshot', value: '画面' });
+  agent.ingestImage(snap('a'), 'data:image/png;base64,iVBORw0KGgo=');
+  agent.ingestImage(snap('b'), 'data:image/png;base64,iVBORw0KGgo=');
+  await agent.drain();
+  assert.equal(agent.usage.calls, 1);
+  const seen = agent.decisions.find((d) => d.event.id === 'a')!;
+  assert.equal(seen.route, 'now');
+  assert.equal(seen.event.value, '门口有陌生人');
+  assert.equal(agent.decisions.find((d) => d.event.id === 'b')!.route, 'log');
+});
