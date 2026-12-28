@@ -1,4 +1,4 @@
-// 聊天改规则的准确率。用法：node bench/rules-eval.ts（读 MODEL_BASE_URL、MODEL_NAME、MODEL_API_KEY）
+// 聊天改规则的准确率。用法：node bench/rules-eval.ts [--heldout]（读 MODEL_BASE_URL、MODEL_NAME、MODEL_API_KEY）
 // 标准答案在看到模型输出之前写好。判对的条件：动作一致，要求的词都覆盖到，没有多出无关规则。
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { looksLikeRule, parseDrafts, ruleMessages, type Draft } from '../src/nlrules.ts';
@@ -35,6 +35,26 @@ export const CASES: [string, Want[]][] = [
   ['你就告诉我现在几点', []],
 ];
 
+/** 第二套考题：在根据第一套的错题改代码之前写好，用来看改动是否只是迎合错题 */
+export const HELDOUT: [string, Want[]][] = [
+  ['导师发的东西都要马上告诉我', [{ route: 'now', keyword: '导师' }]],
+  ['外卖和快递到了立刻叫我', [{ route: 'now', keyword: '外卖' }, { route: 'now', keyword: '快递' }]],
+  ['游戏群的消息一律不要提醒', [{ route: 'ignore', keyword: '游戏群' }]],
+  ['邮件都攒着晚点汇总吧', [{ route: 'digest', source: 'notify.mail' }]],
+  ['只要提到退款就马上通知我', [{ route: 'now', keyword: '退款' }]],
+  ['健身房的推销不用管', [{ route: 'ignore', keyword: '健身房' }]],
+  ['版本更新这种事晚点再说就行', [{ route: 'digest', keyword: '版本更新' }]],
+  ['医院的消息一定要马上喊我', [{ route: 'now', keyword: '医院' }]],
+  ['以后别拿促销来打扰我', [{ route: 'ignore', keyword: '促销' }]],
+  ['群消息先汇总，别一条条提醒我', [{ route: 'digest', source: 'notify.im' }]],
+  ['如果是客户或者甲方发的，立即提醒', [{ route: 'now', keyword: '客户' }, { route: 'now', keyword: '甲方' }]],
+  ['水电费的通知以后晚点汇总', [{ route: 'digest', keyword: '水电费' }]],
+  ['刚才有人通知我开会了吗', []],
+  ['怎么才能让手机不那么打扰我呢', []],
+  ['帮我写一句提醒同事交周报的话', []],
+  ['昨天老板一直催，我都不想理了', []],
+];
+
 function correct(got: Draft[], want: Want[]): boolean {
   if (got.length !== want.length) return false;
   return want.every((w) => got.some((g) =>
@@ -48,7 +68,8 @@ if (!name) throw new Error('请设置 MODEL_NAME');
 const model = new OpenAIModel(process.env.MODEL_BASE_URL || 'http://127.0.0.1:8000/v1', name, process.env.MODEL_API_KEY);
 
 const rows = [];
-for (const [said, want] of CASES) {
+const set = process.argv.includes('--heldout') ? HELDOUT : CASES;
+for (const [said, want] of set) {
   // 和程序里走同一条路：固定句式 → 像规则才问模型 → 否则当聊天
   const command = parseCommand(said);
   let got: Draft[] = [];
@@ -66,6 +87,7 @@ const rules = rows.filter((r) => r.want.length);
 const chats = rows.filter((r) => !r.want.length);
 const summary = {
   model: name,
+  set: set === HELDOUT ? 'heldout' : 'first',
   rulesCorrect: `${rules.filter((r) => r.ok).length}/${rules.length}`,
   chatsNotMistaken: `${chats.filter((r) => r.ok).length}/${chats.length}`,
   byPattern: rows.filter((r) => r.via === '固定句式').length,
