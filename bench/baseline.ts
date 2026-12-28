@@ -1,5 +1,6 @@
 // 对照组「直接推送」：每条信号调一次模型，聊天和事件排同一个队。
-import { decisionMessages, parseRoute, type Route } from '../src/decide.ts';
+import { chatMessages, decisionMessages, parseRoute, recentContext, type Route } from '../src/decide.ts';
+import type { SignalEvent } from '../src/event.ts';
 import type { Model, Reply } from '../src/model.ts';
 import type { Item } from './scenarios.ts';
 
@@ -16,6 +17,7 @@ export interface Result {
 export async function runBaseline(items: Item[], model: Model, concurrency: number, speed = 1): Promise<Result[]> {
   const queue: { item: Item; arrived: number }[] = [];
   const results: Result[] = [];
+  const recent: SignalEvent[] = [];
   let feeding = true;
   let wake: (() => void)[] = [];
   const notify = () => {
@@ -45,10 +47,13 @@ export async function runBaseline(items: Item[], model: Model, concurrency: numb
       }
       const { item, arrived } = next;
       const startedAt = performance.now();
+      // 处理到这一条时，已经处理过的最近信号
+      const context = recent.slice(-20);
+      if (item.type === 'event') recent.push(item.event);
       try {
         const reply = await model.complete(item.type === 'chat'
-          ? { messages: [{ role: 'user', content: item.text }], maxTokens: 200 }
-          : { messages: decisionMessages(item.event), maxTokens: 80 });
+          ? { messages: chatMessages(item.text, recentContext(context)), maxTokens: 200 }
+          : { messages: decisionMessages(item.event, context), maxTokens: 80 });
         results.push({
           item,
           reply,

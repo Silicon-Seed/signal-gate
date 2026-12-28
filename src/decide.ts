@@ -1,22 +1,67 @@
-// 让模型给一条事件定去向。
+// 提示词和结果解析。对照组与我们的程序用同一份背景信息，比较才公平。
 import type { SignalEvent } from './event.ts';
 import type { Message } from './model.ts';
 
 export const ROUTES = ['now', 'digest', 'log', 'ignore'] as const;
 export type Route = (typeof ROUTES)[number];
 
-const SYSTEM = `你是个人助理的事件分流器。根据一条信号，决定怎么处理，只输出 JSON：{"route":"now|digest|log|ignore","reason":"不超过20字"}
-now=立刻提醒（安全、紧急、有明确时限）；digest=晚点汇总；log=只记录；ignore=忽略（广告、重复噪音）。`;
+export const PROFILE = `你是常驻在用户电脑上的个人助理。用户是一名上班族，白天办公，家里有宠物和几个传感器。
+分类标准：
+now=立刻提醒：人身或财产安全、有人正在等用户、几小时内到期且错过有损失；
+digest=晚点汇总：和用户有关但不急，例如账单、版本更新、不急的邀约；
+log=只记录：传感器和电脑状态的常规读数；
+ignore=忽略：广告、闲聊、重复内容。`;
 
-export function decisionMessages(e: SignalEvent): Message[] {
-  const { id, privacy, ...visible } = e;
+export function describe(e: SignalEvent): string {
+  return `${e.source} ${e.kind} ${e.value ?? ''}${e.unit}`;
+}
+
+/** 最近发生过什么。两组都带上，长度上限相同。 */
+export function recentContext(recent: SignalEvent[]): string {
+  if (!recent.length) return '最近没有其他信号。';
+  return '最近的信号：\n' + recent.slice(-20).map((e) => `- ${describe(e)}`).join('\n');
+}
+
+export function decisionMessages(e: SignalEvent, recent: SignalEvent[] = []): Message[] {
   return [
-    { role: 'system', content: SYSTEM },
-    { role: 'user', content: JSON.stringify(visible) },
+    { role: 'system', content: `${PROFILE}\n只输出 JSON：{"route":"now|digest|log|ignore","reason":"不超过20字"}` },
+    { role: 'user', content: `${recentContext(recent)}\n\n现在这一条：${describe(e)}` },
+  ];
+}
+
+export function batchMessages(lines: string[], rulesText = ''): Message[] {
+  return [
+    {
+      role: 'system',
+      content: `${PROFILE}${rulesText ? `\n用户定的规则：\n${rulesText}` : ''}
+下面是编号的一批信号。只输出 JSON，列出要立刻提醒和要汇总的编号，其余视为忽略：{"now":[],"digest":[]}`,
+    },
+    { role: 'user', content: lines.map((line, i) => `${i + 1}. ${line}`).join('\n') },
+  ];
+}
+
+export function chatMessages(question: string, context: string): Message[] {
+  return [
+    { role: 'system', content: `${PROFILE}\n回答用户的问题，简短。\n${context}` },
+    { role: 'user', content: question },
   ];
 }
 
 export function parseRoute(text: string): Route | null {
   const found = /"route"\s*:\s*"(now|digest|log|ignore)"/.exec(text);
   return found ? (found[1] as Route) : null;
+}
+
+/** 读不出来返回 null，调用方要当作失败处理，不能当作“全部忽略” */
+export function parseBatch(text: string, size: number): { now: Set<number>; digest: Set<number> } | null {
+  const found = /\{[\s\S]*\}/.exec(text);
+  if (!found) return null;
+  try {
+    const json = JSON.parse(found[0]);
+    if (!Array.isArray(json.now) || !Array.isArray(json.digest)) return null;
+    const indexes = (list: unknown[]) => new Set(list.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= size));
+    return { now: indexes(json.now), digest: indexes(json.digest) };
+  } catch {
+    return null;
+  }
 }

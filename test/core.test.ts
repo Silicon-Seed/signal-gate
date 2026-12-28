@@ -55,11 +55,16 @@ test('回放数据固定且按时间排序', () => {
   assert.deepEqual(at, [...at].sort((a, b) => a - b));
 });
 
+test('开发集和测试集措辞不同', () => {
+  const texts = (seed: number) => scenarios(seed).flatMap((i) => (i.type === 'event' && i.expect === 'now' ? [i.event.value] : []));
+  assert.equal(texts(1).filter((v) => texts(2).includes(v)).length, 0);
+});
+
 test('基线：每一项正好调用一次模型', async () => {
   const items = scenarios(1);
   const results = await runBaseline(items, new FakeModel(2000), 1, 2000);
   const s = score(results);
   assert.equal(s.modelCalls, items.length);
   assert.equal(s.errors, 0);
-  assert.equal(s.urgentTotal, 2);
+  assert.equal(s.urgentTotal, 8);
 });
