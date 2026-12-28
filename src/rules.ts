@@ -27,7 +27,13 @@ function matches(rule: Rule, e: SignalEvent): boolean {
   return Boolean(rule.source || rule.keyword);
 }
 
+export function inQuietHours(quiet: { from: number; to: number } | null, hour: number): boolean {
+  if (!quiet) return false;
+  return quiet.from < quiet.to ? hour >= quiet.from && hour < quiet.to : hour >= quiet.from || hour < quiet.to;
+}
+
 export class Rules {
+  quiet: { from: number; to: number } | null = null;
   private list: Rule[] = [];
   private nextId = 1;
 
@@ -38,12 +44,13 @@ export class Rules {
     return rule;
   }
 
-  /** 撤销最近一条用户规则 */
-  undo(): Rule | null {
-    for (let i = this.list.length - 1; i >= 0; i--) {
-      if (this.list[i].origin === 'user') return this.list.splice(i, 1)[0];
-    }
-    return null;
+  /** 撤销最近一句话加的规则（一句话可能加了几条） */
+  undo(): Rule[] {
+    const last = [...this.list].reverse().find((r) => r.origin === 'user');
+    if (!last) return [];
+    const removed = this.list.filter((r) => r.origin === 'user' && r.text === last.text);
+    this.list = this.list.filter((r) => !removed.includes(r));
+    return removed;
   }
 
   all(): readonly Rule[] {
@@ -62,11 +69,13 @@ export class Rules {
     return this.list.map((r) => `- ${r.text}`).join('\n');
   }
 
-  toJSON(): Rule[] {
-    return this.list;
+  toJSON(): { rules: Rule[]; quiet: Rules['quiet'] } {
+    return { rules: this.list, quiet: this.quiet };
   }
 
-  load(rules: Rule[]): void {
+  load(saved: { rules: Rule[]; quiet?: Rules['quiet'] } | Rule[]): void {
+    const rules = Array.isArray(saved) ? saved : saved.rules;
+    this.quiet = Array.isArray(saved) ? null : saved.quiet ?? null;
     this.list = rules;
     this.nextId = rules.reduce((n, r) => Math.max(n, r.id), 0) + 1;
   }
@@ -78,7 +87,9 @@ export type Command =
   | { type: 'add'; route: Route; keyword?: string; source?: string }
   | { type: 'undo' }
   | { type: 'list' }
-  | { type: 'why' };
+  | { type: 'why' }
+  | { type: 'quiet'; from: number; to: number }
+  | { type: 'quiet-off' };
 
 /** 常见说法直接解析，不花模型调用。认不出返回 null，当普通聊天处理。 */
 export function parseCommand(input: string): Command | null {
@@ -86,6 +97,20 @@ export function parseCommand(input: string): Command | null {
   if (/^(撤销|取消)(上一条|刚才的)?(规则)?$/.test(text)) return { type: 'undo' };
   if (/^(规则列表|有哪些规则|看看规则)$/.test(text)) return { type: 'list' };
   if (/^(为什么|为啥)(提醒我)?[？?]?$/.test(text)) return { type: 'why' };
+
+  if (/^(取消|关掉|结束)(静默|免打扰)(时段)?$/.test(text)) return { type: 'quiet-off' };
+  const quiet = /^(?:每天)?(晚上|夜里|中午|下午|早上|凌晨)?(\d{1,2})点(?:钟)?(?:到|至)(?:第二天|次日)?(晚上|夜里|中午|下午|早上|凌晨)?(\d{1,2})点(?:钟)?(?:之间)?(?:别|不要|不用)(?:打扰|提醒|吵)(?:我)?$/.exec(text);
+  if (quiet) {
+    const hour = (part: string | undefined, raw: string) => {
+      const h = Number(raw);
+      if (part === '晚上' || part === '夜里') return h === 12 ? 0 : h < 12 ? h + 12 : h;
+      if (part === '下午') return h < 12 ? h + 12 : h;
+      return h % 24;
+    };
+    const from = hour(quiet[1], quiet[2]);
+    const to = hour(quiet[3], quiet[4]);
+    return from < 24 && to < 24 && from !== to ? { type: 'quiet', from, to } : null;
+  }
 
   const patterns: [RegExp, Route][] = [
     [/^(?:以后)?(?:别|不要|不用)(?:再)?(?:提醒我|通知我|打扰我)?(?:关于)?(.+?)(?:的(?:事|消息|通知))?(?:了)?$/, 'ignore'],

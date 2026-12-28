@@ -2,7 +2,8 @@
 import { batchMessages, chatMessages, describe, parseBatch, type Route } from './decide.ts';
 import type { SignalEvent } from './event.ts';
 import type { Message, Model, Reply } from './model.ts';
-import { isAlarm, isRoutine, parseCommand, Rules } from './rules.ts';
+import { looksLikeRule, parseDrafts, ruleMessages } from './nlrules.ts';
+import { inQuietHours, isAlarm, isRoutine, parseCommand, Rules, type Command } from './rules.ts';
 import type { Store } from './store.ts';
 
 export interface Options {
@@ -55,9 +56,10 @@ interface Waiting {
 }
 
 interface ChatJob {
-  question: string;
+  messages: Message[];
+  maxTokens: number;
   asked: number;
-  resolve: (a: ChatAnswer) => void;
+  resolve: (a: Reply) => void;
   reject: (e: Error) => void;
 }
 
@@ -66,6 +68,7 @@ export class Agent {
   readonly decisions: Decision[] = [];
   readonly rules = new Rules();
   onDecision: (d: Decision) => void = () => {};
+  hour: () => number = () => new Date().getHours();
 
   private options: Options;
   private model: Model;
@@ -110,29 +113,59 @@ export class Agent {
     this.pump();
   }
 
-  /** 改规则的话直接生效；其他的话交给模型回答 */
-  chat(question: string): Promise<ChatAnswer> {
+  /** 改规则的话直接生效；像规则但认不出的让模型理解；其他的话正常回答 */
+  async chat(question: string): Promise<ChatAnswer> {
     const asked = performance.now();
     const command = parseCommand(question);
     if (command) {
-      let text: string;
-      if (command.type === 'add') {
-        const rule = this.rules.add(command.route, { keyword: command.keyword, source: command.source }, question.trim());
-        text = `记下了（规则 #${rule.id}）。说“撤销”可以取消。`;
-      } else if (command.type === 'undo') {
-        const rule = this.rules.undo();
-        text = rule ? `已撤销规则 #${rule.id}：${rule.text}` : '没有可以撤销的规则。';
-      } else if (command.type === 'list') {
-        text = this.rules.asText() || '还没有规则。';
-      } else {
-        const last = [...this.decisions].reverse().find((d) => d.route === 'now');
-        text = last ? `“${describe(last.event)}”——${last.reason}` : '最近没有提醒过你。';
-      }
+      const text = this.apply(command, question.trim());
       const ms = performance.now() - asked;
-      return Promise.resolve({ text, firstTokenMs: ms, totalMs: ms });
+      return { text, firstTokenMs: ms, totalMs: ms };
     }
+    if (looksLikeRule(question)) {
+      const reply = await this.ask(ruleMessages(question.trim()), 200);
+      const drafts = parseDrafts(reply.text);
+      if (drafts.length) {
+        const added = drafts.map((d) => this.rules.add(d.route, { keyword: d.keyword, source: d.source }, question.trim()));
+        const words = { now: '马上提醒', digest: '晚点汇总', ignore: '不打扰', log: '只记录' };
+        const lines = added.map((r) => `- ${[r.source, r.keyword && `含“${r.keyword}”`].filter(Boolean).join(' ')} → ${words[r.route]}`);
+        const ms = performance.now() - asked;
+        return { text: `我理解成：\n${lines.join('\n')}\n不对的话说“撤销”。`, firstTokenMs: ms, totalMs: ms };
+      }
+    }
+    const reply = await this.ask(chatMessages(question, this.context()), 200);
+    return { text: reply.text, firstTokenMs: reply.firstTokenMs, totalMs: performance.now() - asked };
+  }
+
+  private apply(command: Command, said: string): string {
+    if (command.type === 'add') {
+      const rule = this.rules.add(command.route, { keyword: command.keyword, source: command.source }, said);
+      return `记下了（规则 #${rule.id}）。说“撤销”可以取消。`;
+    }
+    if (command.type === 'undo') {
+      const removed = this.rules.undo();
+      return removed.length ? `已撤销：${removed[0].text}` : '没有可以撤销的规则。';
+    }
+    if (command.type === 'quiet') {
+      this.rules.quiet = { from: command.from, to: command.to };
+      return `好的，${command.from} 点到 ${command.to} 点不打扰，攒着之后汇总；安全告警照常提醒。`;
+    }
+    if (command.type === 'quiet-off') {
+      this.rules.quiet = null;
+      return '已取消静默时段。';
+    }
+    if (command.type === 'list') {
+      const quiet = this.rules.quiet ? `- ${this.rules.quiet.from} 点到 ${this.rules.quiet.to} 点静默` : '';
+      return [this.rules.asText(), quiet].filter(Boolean).join('\n') || '还没有规则。';
+    }
+    const last = [...this.decisions].reverse().find((d) => d.route === 'now');
+    return last ? `“${describe(last.event)}”——${last.reason}` : '最近没有提醒过你。';
+  }
+
+  /** 排进聊天队列（优先于后台），返回的首字时间从排队算起 */
+  private ask(messages: Message[], maxTokens: number): Promise<Reply> {
     return new Promise((resolve, reject) => {
-      this.chats.push({ question, asked, resolve, reject });
+      this.chats.push({ messages, maxTokens, asked: performance.now(), resolve, reject });
       // 只有一个名额时，打断后台请求让聊天先走
       if (this.options.chatPriority && this.options.concurrency === 1 && this.background?.preemptible) {
         this.background.stop.abort(new Error('preempted'));
@@ -151,6 +184,11 @@ export class Agent {
   }
 
   private decide(item: Waiting, route: Route, reason: string): void {
+    // 静默时段里不急的提醒攒起来，安全告警照常
+    if (route === 'now' && !isAlarm(item.event) && inQuietHours(this.rules.quiet, this.hour())) {
+      route = 'digest';
+      reason = `静默时段（原判断：${reason}）`;
+    }
     const decision = { event: item.event, route, reason, latencyMs: performance.now() - item.arrived };
     this.decisions.push(decision);
     this.store?.done(item.event.id);
@@ -243,13 +281,9 @@ export class Agent {
   private async runChat(job: ChatJob): Promise<void> {
     this.running++;
     try {
-      const started = performance.now();
-      const reply = await this.call(chatMessages(job.question, this.context()), 200);
-      job.resolve({
-        text: reply.text,
-        firstTokenMs: started - job.asked + reply.firstTokenMs,
-        totalMs: performance.now() - job.asked,
-      });
+      const waited = performance.now() - job.asked;
+      const reply = await this.call(job.messages, job.maxTokens);
+      job.resolve({ ...reply, firstTokenMs: waited + reply.firstTokenMs });
     } catch (err) {
       job.reject(err as Error);
     } finally {

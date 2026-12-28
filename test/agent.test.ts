@@ -9,6 +9,7 @@ import { FakeModel, type Message } from '../src/model.ts';
 import { parseCommand, Rules } from '../src/rules.ts';
 import { Store } from '../src/store.ts';
 import { batchList, parseBatch } from '../src/decide.ts';
+import { looksLikeRule, parseDrafts } from '../src/nlrules.ts';
 import { runOurs } from '../bench/ours.ts';
 import { scenarios } from '../bench/scenarios.ts';
 
@@ -114,4 +115,35 @@ test('整套回放：每条事件和聊天都有结果', async () => {
 test('批次列表：同一来源只写一次标题，编号不变', () => {
   const list = batchList([msg('甲'), msg('乙'), normalize({ source: 'notify.mail', kind: 'message', value: '丙' })]);
   assert.equal(list, '【notify.im message】\n1. 甲\n2. 乙\n【notify.mail message】\n3. 丙');
+});
+
+test('换种说法由模型理解成规则，可整句撤销', async () => {
+  const model = new FakeModel(1000, () => '{"rules":[{"route":"now","keyword":"老板"},{"route":"now","keyword":"客户"}]}');
+  const agent = new Agent(model);
+  const reply = await agent.chat('要是老板或者客户找我就立刻叫我');
+  assert.match(reply.text, /老板/);
+  assert.equal(agent.rules.all().length, 2);
+  await agent.chat('撤销');
+  assert.equal(agent.rules.all().length, 0);
+});
+
+test('模型给的规则要检查：单字关键词、乱写的动作不生效', () => {
+  assert.deepEqual(parseDrafts('{"rules":[{"route":"now","keyword":"的"},{"route":"delete","keyword":"老板"}]}'), []);
+  assert.deepEqual(parseDrafts('{"rules":[{"route":"ignore","source":"mail"}]}'), [{ route: 'ignore', source: 'notify.mail' }]);
+});
+
+test('回放里的提问都不会被当成规则', () => {
+  for (const seed of [1, 2]) {
+    for (const item of scenarios(seed)) if (item.type === 'chat') assert.equal(looksLikeRule(item.text), false, item.text);
+  }
+});
+
+test('静默时段：不急的提醒改汇总，安全告警照常', async () => {
+  const agent = new Agent(new FakeModel(1000, answer), { batchWaitMs: 0 });
+  agent.hour = () => 23;
+  await agent.chat('晚上11点到早上8点别打扰我');
+  agent.ingest(msg('急事'));
+  agent.ingest(normalize({ source: 'hw.smoke', kind: 'alarm', value: '烟雾' }));
+  await agent.drain();
+  assert.deepEqual(agent.decisions.map((d) => d.route).sort(), ['digest', 'now']);
 });
