@@ -1,0 +1,88 @@
+// 用法：node src/cli.ts [--model fake|openai] [--port 8787] [--host 127.0.0.1] [--macos] [--serial /dev/cu.xxx] [--notify]
+// openai 模式读环境变量：MODEL_BASE_URL、MODEL_NAME、MODEL_API_KEY
+import { execFile } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+import { parseArgs } from 'node:util';
+import { serve } from './adapters/http.ts';
+import { watchMac } from './adapters/macos.ts';
+import { watchSerial } from './adapters/serial.ts';
+import { Agent, type Decision } from './agent.ts';
+import { describe } from './decide.ts';
+import { FakeModel, OpenAIModel, type Model } from './model.ts';
+import { Store } from './store.ts';
+
+const { values } = parseArgs({
+  options: {
+    model: { type: 'string', default: 'fake' },
+    port: { type: 'string', default: '8787' },
+    host: { type: 'string', default: '127.0.0.1' },
+    data: { type: 'string', default: 'data' },
+    concurrency: { type: 'string', default: '1' },
+    macos: { type: 'boolean', default: false },
+    serial: { type: 'string' },
+    notify: { type: 'boolean', default: false },
+  },
+});
+
+let model: Model;
+if (values.model === 'openai') {
+  const name = process.env.MODEL_NAME;
+  if (!name) throw new Error('请设置 MODEL_NAME');
+  model = new OpenAIModel(process.env.MODEL_BASE_URL || 'http://127.0.0.1:8000/v1', name, process.env.MODEL_API_KEY);
+} else {
+  model = new FakeModel();
+  console.log('用的是假模型：只能看流程，它不会判断内容。加 --model openai 接真模型。');
+}
+
+mkdirSync(values.data, { recursive: true, mode: 0o700 });
+const store = new Store(`${values.data}/events.db`);
+const agent = new Agent(model, { concurrency: values.concurrency === '2' ? 2 : 1 }, store);
+const rulesFile = `${values.data}/rules.json`;
+try {
+  agent.rules.load(JSON.parse(readFileSync(rulesFile, 'utf8')));
+} catch (err) {
+  if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+}
+
+let digest: Decision[] = [];
+agent.onDecision = (d) => {
+  if (d.route === 'digest') digest.push(d);
+  if (d.route !== 'now') return;
+  console.log(`\n【提醒】${describe(d.event)}（${d.reason}）`);
+  if (values.notify) {
+    // 文字作为参数传入，不拼进脚本
+    execFile('osascript', ['-e', 'on run argv', '-e', 'display notification (item 1 of argv) with title "signal-gate"',
+      '-e', 'end run', describe(d.event)], () => {});
+  }
+};
+
+async function chat(text: string): Promise<string> {
+  if (text.trim() === '汇总') {
+    const out = digest.map((d) => `- ${describe(d.event)}`).join('\n') || '没有攒下的事。';
+    digest = [];
+    return out;
+  }
+  const answer = await agent.chat(text);
+  writeFileSync(rulesFile, JSON.stringify(agent.rules, null, 2));
+  return answer.text;
+}
+
+const server = serve(Number(values.port), values.host, (e) => agent.ingest(e), chat);
+const stops: (() => void)[] = [];
+if (values.macos) stops.push(watchMac((e) => agent.ingest(e)));
+if (values.serial) stops.push(watchSerial(values.serial, (e) => agent.ingest(e)));
+console.log(`接收事件：http://${values.host}:${values.port}/ingest　直接打字聊天；“汇总”看攒下的事；Ctrl+C 退出`);
+
+const input = createInterface({ input: process.stdin });
+input.on('line', (line) => {
+  if (!line.trim()) return;
+  chat(line).then((reply) => console.log(reply), (err: Error) => console.error('回答失败：', err.message));
+});
+process.on('SIGINT', () => {
+  // 没处理完的事件留在库里，下次启动接着做
+  stops.forEach((stop) => stop());
+  server.close();
+  store.close();
+  process.exit(0);
+});

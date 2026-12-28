@@ -171,9 +171,12 @@ void loop() {
                       (unsigned long)((now - lastReportMs) / 1000UL));
       } else {
         Serial.println("[PIR] 检测到移动，上报中...");
+        // 串口也发一份：没有 WiFi（模拟器、USB 直连）时，电脑从串口读
+        Serial.printf("EVT {\"device\":\"%s\",\"type\":\"%s\",\"value\":%d,\"unit\":\"\"}\n",
+                      DEVICE_NAME, REPORT_TYPE, REPORT_VALUE);
+        hasReported = true;   // 串口已发出，去抖从这里算
+        lastReportMs = now;
         if (postMotion()) {
-          hasReported = true;
-          lastReportMs = now;
           Serial.println("[上报] 成功");
         } else {
           Serial.println("[上报] 失败，不重试，等待下一次触发");
