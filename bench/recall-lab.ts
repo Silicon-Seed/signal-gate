@@ -1,0 +1,90 @@
+// 找一个“攒批省 Token、又不漏急事”的办法。只用开发题（前两套盲测），不碰第三套。
+// 用法：MODEL_NAME=... node bench/recall-lab.ts [变体名 ...]
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { batchList, batchMessages, decisionMessages, parseBatch, parseRoute, PROFILE } from '../src/decide.ts';
+import { normalize, type SignalEvent } from '../src/event.ts';
+import { OpenAIModel, type Message } from '../src/model.ts';
+
+type Item = { urgent: boolean; event: SignalEvent };
+const pool = ['blind.json', 'blind2.json'].flatMap((f) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')).messages) as { source: string; text: string; route: string }[];
+const items: Item[] = pool.map((_, i) => pool[(i * 37) % pool.length]).map((m, i) => ({
+  urgent: m.route === 'now',
+  event: normalize({ id: `r${i}`, source: `notify.${m.source}`, kind: 'message', value: m.text }),
+}));
+
+const name = process.env.MODEL_NAME!;
+const model = new OpenAIModel(process.env.MODEL_BASE_URL || 'http://127.0.0.1:8000/v1', name, process.env.MODEL_API_KEY);
+let tokens = 0;
+const ask = async (messages: Message[], maxTokens = 300) => {
+  const r = await model.complete({ messages, maxTokens });
+  tokens += r.promptTokens + r.completionTokens;
+  return r.text;
+};
+
+const LOSS = '半小时内不处理会出这些事的才算要立刻提醒：有人身体或安全受影响；丢钱、丢账号、丢东西且难追回；有人此刻在等用户；错过关闭、出发或作废的时点。不看语气急不急，只看后果。';
+const withSystem = (m: Message[], f: (s: string) => string): Message[] => [{ ...m[0], content: f(String(m[0].content)) }, ...m.slice(1)];
+const numbers = (text: string, key: string, size: number) => {
+  const found = new RegExp(`"${key}"\\s*:\\s*\\[([^\\]]*)\\]`).exec(text);
+  return new Set((found?.[1].match(/\d+/g) ?? []).map(Number).filter((n) => n >= 1 && n <= size));
+};
+
+/** 每个变体收一批，返回要立刻提醒的下标（从 0 起） */
+type Variant = (group: Item[]) => Promise<boolean[]>;
+const batch = (edit: (s: string) => string = (s) => s): Variant => async (group) => {
+  const p = parseBatch(await ask(withSystem(batchMessages(group.map((g) => g.event)), edit)), group.length);
+  return group.map((_, i) => p?.now.has(i + 1) ?? false);
+};
+const second = (first: Variant, prompt: string): Variant => async (group) => {
+  const now = await first(group);
+  const rest = group.map((g, i) => ({ g, i })).filter((x) => !now[x.i]);
+  if (!rest.length) return now;
+  const text = await ask([
+    { role: 'system', content: `${PROFILE.split('\n')[0]}\n${prompt}\n只输出 JSON：{"now":[]}` },
+    { role: 'user', content: batchList(rest.map((x) => x.g.event)) },
+  ]);
+  for (const n of numbers(text, 'now', rest.length)) now[rest[n - 1].i] = true;
+  return now;
+};
+const one = async (e: SignalEvent) => parseRoute(await ask(decisionMessages(e), 100)) === 'now';
+
+const VARIANTS: Record<string, Variant> = {
+  single: async (group) => { const out = []; for (const g of group) out.push(await one(g.event)); return out; },
+  now: batch(),
+  loss: batch((s) => `${s}\n${LOSS}`),
+  'loss-doubt': batch((s) => `${s}\n${LOSS}\n拿不准的放进 now。`),
+  'two-pass': second(batch(), `下面的信号刚被判为不用立刻提醒，请复查有没有判漏的。${LOSS}没有就返回空。`),
+  'loss-two-pass': second(batch((s) => `${s}\n${LOSS}`), `下面的信号刚被判为不用立刻提醒，请复查有没有判漏的。${LOSS}没有就返回空。`),
+  'digest-single': async (group) => {
+    const p = parseBatch(await ask(batchMessages(group.map((g) => g.event))), group.length);
+    const out = [];
+    for (const [i, g] of group.entries()) out.push(p?.now.has(i + 1) ? true : p?.digest.has(i + 1) ? await one(g.event) : false);
+    return out;
+  },
+  mini: async (group) => {
+    const out = [];
+    for (const g of group) out.push(/是/.test(await ask([{ role: 'system', content: `${LOSS}用户是上班族。这条要立刻提醒吗？只答是或否。` }, { role: 'user', content: String(g.event.value) }], 4)));
+    return out;
+  },
+};
+
+const wanted = process.argv.slice(2);
+const all: Record<string, unknown>[] = [];
+for (const [label, variant] of Object.entries(VARIANTS)) {
+  if (wanted.length && !wanted.includes(label)) continue;
+  tokens = 0;
+  let missed = 0, falseAlarm = 0;
+  const wrong: string[] = [];
+  for (let i = 0; i < items.length; i += 8) {
+    const group = items.slice(i, i + 8);
+    const now = await variant(group);
+    group.forEach((g, n) => {
+      if (g.urgent && !now[n]) { missed++; wrong.push(`漏 ${g.event.value}`); }
+      if (!g.urgent && now[n]) { falseAlarm++; wrong.push(`误 ${g.event.value}`); }
+    });
+  }
+  const urgent = items.filter((x) => x.urgent).length;
+  console.log(JSON.stringify({ model: name, label, missed: `${missed}/${urgent}`, falseAlarm: `${falseAlarm}/${items.length - urgent}`, tokensPerItem: Math.round(tokens / items.length) }));
+  all.push({ label, wrong });
+}
+mkdirSync(new URL('out/', import.meta.url), { recursive: true });
+writeFileSync(new URL(`out/recall-lab-${name}-${Date.now()}.json`, import.meta.url), JSON.stringify(all, null, 2));
