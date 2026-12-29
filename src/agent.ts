@@ -38,7 +38,7 @@ export const DEFAULTS: Options = {
   urgentHints: false,
   recheck: false,
   context: 'ledger',
-  contextBudget: 800,
+  contextBudget: 2000, // 别为省 Token 压小：忙的时候要靠它记事，见 docs/report.md
   profile: PROFILE,
 };
 

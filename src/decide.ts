@@ -57,11 +57,14 @@ export function batchList(events: SignalEvent[]): string {
   return out.join('\n');
 }
 
+// 只用在攒批上：逐条判断时模型不这样改也不怎么误报，攒批时换成看后果的定义，误打扰少约四成
+const NOW_BY_CONSEQUENCE = 'now=立刻提醒（看后果不看语气，半小时内不处理就会）：伤到人或不安全、丢钱丢账号丢东西、让正在等的人干等、错过关门出发作废等时点；';
+
 export function batchMessages(events: SignalEvent[], rulesText = '', profile = PROFILE): Message[] {
   return [
     {
       role: 'system',
-      content: `${profile}${rulesText ? `\n用户定的规则：\n${rulesText}` : ''}
+      content: `${profile.replace(/now=立刻提醒：.*$/m, NOW_BY_CONSEQUENCE)}${rulesText ? `\n用户定的规则：\n${rulesText}` : ''}
 下面是编号的一批信号。按编号逐条给结论，每条都要给。只输出 JSON 对象，键是编号，值是 now/digest/log/ignore，例如 {"1":"ignore","2":"now"}`,
     },
     { role: 'user', content: batchList(events) },
