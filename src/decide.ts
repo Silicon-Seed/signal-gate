@@ -87,25 +87,25 @@ export function parseRoute(text: string): Route | null {
 
 /**
  * 逐条结论。让模型每条都表态，比只让它挑出急的漏得少得多（见 docs/report.md）。
- * 一条都读不出来返回 null，调用方当作失败处理；个别漏答或答错格式的按汇总算，不能悄悄丢掉。
+ * 按“编号: 结论”一对对地读，所以半截回答、代码框、后面的解释都不碍事。
+ * 一条都读不出来返回 null，调用方当作失败处理；个别漏答或答错的按汇总算，不能悄悄丢掉。
  */
 export function parseBatch(text: string, size: number): { now: Set<number>; digest: Set<number> } | null {
-  const found = /\{[\s\S]*\}/.exec(text);
-  if (!found) return null;
-  let json: Record<string, unknown>;
-  try {
-    json = JSON.parse(found[0]);
-  } catch {
-    return null;
+  const routes = new Map<number, string>();
+  for (const [, n, route] of text.matchAll(/"(\d+)"\s*:\s*"(now|digest|log|ignore)"/g)) {
+    // 同一个编号只认第一次，边生成边读时提醒过就不会再反悔
+    if (!routes.has(Number(n))) routes.set(Number(n), route);
   }
   const now = new Set<number>(), digest = new Set<number>();
   let answered = 0;
   for (let n = 1; n <= size; n++) {
-    const route = json[String(n)];
-    const known = (ROUTES as readonly unknown[]).includes(route);
-    if (known) answered++;
+    const route = routes.get(n);
+    if (route) answered++;
     if (route === 'now') now.add(n);
-    else if (route === 'digest' || !known) digest.add(n);
+    else if (route === 'digest' || !route) digest.add(n);
   }
   return answered ? { now, digest } : null;
 }
+
+/** 结论写完就停笔，免得模型在后面接着解释、白花 Token */
+export const BATCH_STOP = ['}'];

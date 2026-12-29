@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Agent } from '../src/agent.ts';
 import { normalize } from '../src/event.ts';
-import { FakeModel, type Message } from '../src/model.ts';
+import { FakeModel, type Message, type Model } from '../src/model.ts';
 import { isUrgentHint, parseCommand, Rules } from '../src/rules.ts';
 import { Store } from '../src/store.ts';
 import { batchList, parseBatch } from '../src/decide.ts';
@@ -267,4 +267,33 @@ test('recheck：聊天能插到复查前面，被打断的复查会重做', asyn
   await done;
   assert.equal(agent.usage.abortedCalls, 1);
   assert.deepEqual(agent.decisions.map((d) => d.route), ['now', 'now']);
+});
+
+test('急事边生成边提醒；被聊天打断后，提醒过的不重判', async () => {
+  const seen: string[] = [];
+  let release!: () => void;
+  const first = new Promise<void>((r) => (release = r));
+  let batches = 0;
+  const model: Model = {
+    name: 't',
+    async complete({ messages, signal, onText }) {
+      const reply = (text: string) => ({ text, promptTokens: 1, completionTokens: 1, firstTokenMs: 1, totalMs: 1 });
+      if (!messages[0].content.includes('编号的一批')) return reply('好的');
+      seen.push(String(messages[1].content));
+      if (batches++) return reply('{"1":"digest"}');
+      onText!('{"1":"now",');
+      release();
+      await new Promise((_, reject) => signal!.addEventListener('abort', () => reject(signal!.reason)));
+      return reply('');
+    },
+  };
+  const agent = new Agent(model, { batchWaitMs: 0 });
+  agent.ingest(msg('甲急'));
+  agent.ingest(msg('乙'));
+  await first;
+  assert.deepEqual(agent.decisions.map((d) => d.route), ['now'], '没等整批写完就提醒了');
+  await agent.chat('在吗');
+  await agent.drain();
+  assert.deepEqual(agent.decisions.map((d) => d.event.value), ['甲急', '乙']);
+  assert.ok(!seen[1].includes('甲急'), '重做时不带已经提醒过的');
 });

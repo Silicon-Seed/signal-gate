@@ -1,6 +1,6 @@
 // 事件先本地过滤，剩下的攒批交给模型；聊天永远优先。
 import { createContext, type ContextBuilder, type Strategy } from './context.ts';
-import { batchMessages, chatMessages, decisionMessages, describe, digestMessages, imageMessages, parseBatch, parseRoute, PROFILE, type Route } from './decide.ts';
+import { BATCH_STOP, batchMessages, chatMessages, decisionMessages, describe, digestMessages, imageMessages, parseBatch, parseRoute, PROFILE, type Route } from './decide.ts';
 import type { SignalEvent } from './event.ts';
 import { textOf, type Message, type Model, type Reply } from './model.ts';
 import { looksLikeRule, parseDrafts, ruleMessages } from './nlrules.ts';
@@ -316,8 +316,8 @@ export class Agent {
     }
   }
 
-  private async call(messages: Message[], maxTokens: number, signal?: AbortSignal): Promise<Reply> {
-    const reply = await this.model.complete({ messages, maxTokens, signal });
+  private async call(messages: Message[], maxTokens: number, signal?: AbortSignal, extra: { stop?: string[]; onText?: (soFar: string) => void } = {}): Promise<Reply> {
+    const reply = await this.model.complete({ messages, maxTokens, signal, ...extra });
     this.usage.calls++;
     this.usage.promptTokens += reply.promptTokens;
     this.usage.completionTokens += reply.completionTokens;
@@ -330,14 +330,25 @@ export class Agent {
     // 被打断过一次的批次不能再打断，免得一直轮不到
     this.background = { stop, preemptible: !this.preempted };
     const messages = batchMessages(batch.map((w) => w.event), this.rules.asText(), this.options.profile);
+    // 急的一写出来就提醒，不等整批写完；这些条之后不再重判
+    const told = new Set<number>();
+    const tell = (soFar: string) => {
+      for (const n of parseBatch(soFar, batch.length)?.now ?? []) {
+        if (told.has(n)) continue;
+        told.add(n);
+        this.decide(batch[n - 1], 'now', '模型判断要立刻处理');
+      }
+    };
+    const untold = () => batch.filter((_, i) => !told.has(i + 1));
     try {
       let result = null;
       for (let attempt = 0; attempt < 2 && !result; attempt++) {
-        const reply = await this.call(messages, 100 + 20 * batch.length, stop.signal);
+        const reply = await this.call(messages, 100 + 20 * batch.length, stop.signal, { stop: BATCH_STOP, onText: tell });
         result = parseBatch(reply.text, batch.length);
       }
       if (!result) throw new Error('unreadable reply');
       batch.forEach((item, i) => {
+        if (told.has(i + 1)) return;
         if (result.now.has(i + 1)) this.decide(item, 'now', '模型判断要立刻处理');
         else if (result.digest.has(i + 1) && this.options.recheck && needsRecheck(item.event)) this.rechecks.push(item);
         else if (result.digest.has(i + 1)) this.decide(item, 'digest', '模型判断可以晚点看');
@@ -348,12 +359,12 @@ export class Agent {
       if (stop.signal.aborted) {
         this.usage.abortedCalls++;
         this.usage.wastedTokensEstimate += Math.ceil(messages.reduce((n, m) => n + textOf(m).length, 0) / 2);
-        this.buffer.unshift(...batch);
+        this.buffer.unshift(...untold());
         this.preempted = true;
       } else {
         // 模型出错时宁可多给用户看，也不能悄悄丢掉
         this.usage.failedBatches++;
-        batch.forEach((item) => this.decide(item, 'digest', `模型没答上来：${(err as Error).message.slice(0, 60)}`));
+        untold().forEach((item) => this.decide(item, 'digest', `模型没答上来：${(err as Error).message.slice(0, 60)}`));
       }
     } finally {
       this.background = null;
