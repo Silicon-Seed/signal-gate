@@ -35,8 +35,18 @@ function correct(answer: string, { must, mustNot }: Question): boolean {
   return must.every((group) => group.some(has)) && !mustNot.some(has);
 }
 
+// 出题方有时把发送人写在“来源.类型”的位置上。只归一格式，不动题目和答案
+function external(list: typeof DEV): typeof DEV {
+  const fix = (r: (typeof DEV)[number]['rows'][number]): typeof r => {
+    const [at, from, value, route] = r;
+    if (from.includes(' ')) return r;
+    return /^(hw|device)\./.test(from) ? [at, `${from} reading`, value, route] : [at, 'notify.im message', `[${from}] ${value}`, route];
+  };
+  return list.map((s) => ({ ...s, rows: s.rows.map(fix), noise: s.noise.map(fix) }));
+}
+
 const set = values.file ? 'blind' : values.heldout ? 'heldout' : 'dev';
-const scenarios: typeof DEV = values.file ? JSON.parse(readFileSync(values.file, 'utf8')).scenarios : values.heldout ? HELDOUT : DEV;
+const scenarios: typeof DEV = values.file ? external(JSON.parse(readFileSync(values.file, 'utf8')).scenarios) : values.heldout ? HELDOUT : DEV;
 const records = [];
 const summaries = [];
 for (const strategy of STRATEGIES) {
