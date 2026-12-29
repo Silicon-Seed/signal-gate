@@ -1,0 +1,16 @@
+{"model":"Qwen3.5-9B-4bit","label":"now","size":30,"misaligned":0,"missed":"9/204","falseAlarm":"44/310","tokensPerItem":42}
+{"model":"Qwen3.5-9B-4bit","label":"loss","size":30,"misaligned":0,"missed":"8/204","falseAlarm":"15/310","tokensPerItem":44}
+{"model":"Qwen3.5-9B-4bit","label":"loss-doubt","size":30,"misaligned":0,"missed":"8/204","falseAlarm":"27/310","tokensPerItem":44}
+{"model":"Qwen3.5-9B-4bit","label":"doubt","size":30,"misaligned":0,"missed":"5/204","falseAlarm":"49/310","tokensPerItem":42}
+{"model":"Qwen3.5-9B-4bit","label":"now","size":8,"misaligned":0,"missed":"6/204","falseAlarm":"55/310","tokensPerItem":57}
+{"model":"Qwen3.5-9B-4bit","label":"loss","size":8,"misaligned":0,"missed":"12/204","falseAlarm":"22/310","tokensPerItem":64}
+{"model":"Qwen3.5-9B-4bit","label":"loss-doubt","size":8,"misaligned":0,"missed":"8/204","falseAlarm":"31/310","tokensPerItem":65}
+{"model":"Qwen3.5-9B-4bit","label":"doubt","size":8,"misaligned":0,"missed":"4/204","falseAlarm":"72/310","tokensPerItem":58}
+{"model":"Qwen4-35B-A3B-4bit","label":"now","size":30,"misaligned":0,"missed":"6/204","falseAlarm":"2/310","tokensPerItem":44}
+{"model":"Qwen4-35B-A3B-4bit","label":"loss","size":30,"misaligned":0,"missed":"6/204","falseAlarm":"2/310","tokensPerItem":46}
+{"model":"Qwen4-35B-A3B-4bit","label":"loss-doubt","size":30,"misaligned":0,"missed":"4/204","falseAlarm":"2/310","tokensPerItem":46}
+{"model":"Qwen4-35B-A3B-4bit","label":"doubt","size":30,"misaligned":0,"missed":"5/204","falseAlarm":"2/310","tokensPerItem":44}
+{"model":"Qwen4-35B-A3B-4bit","label":"now","size":8,"misaligned":0,"missed":"6/204","falseAlarm":"3/310","tokensPerItem":85}
+{"model":"Qwen4-35B-A3B-4bit","label":"loss","size":8,"misaligned":0,"missed":"6/204","falseAlarm":"0/310","tokensPerItem":90}
+{"model":"Qwen4-35B-A3B-4bit","label":"loss-doubt","size":8,"misaligned":0,"missed":"2/204","falseAlarm":"3/310","tokensPerItem":92}
+{"model":"Qwen4-35B-A3B-4bit","label":"doubt","size":8,"misaligned":0,"missed":"6/204","falseAlarm":"6/310","tokensPerItem":85}
