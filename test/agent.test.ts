@@ -22,6 +22,8 @@ function verdicts(messages: Message[], route: (line: string) => string) {
 }
 /** 批次里含“急”的判为立刻 */
 const answer = (messages: Message[]) => {
+  // 只有一条时走单条判断的提示
+  if (messages[0].content.includes('"route"')) return JSON.stringify({ route: String(messages[1].content).split('现在这一条：')[1].includes('急') ? 'now' : 'ignore' });
   if (!messages[0].content.includes('编号的一批')) return '好的';
   return verdicts(messages, (l) => (l.includes('急') ? 'now' : 'ignore'));
 };
@@ -278,6 +280,11 @@ test('急事边生成边提醒；被聊天打断后，提醒过的不重判', as
     name: 't',
     async complete({ messages, signal, onText }) {
       const reply = (text: string) => ({ text, promptTokens: 1, completionTokens: 1, firstTokenMs: 1, totalMs: 1 });
+      // 打断后只剩一条，走单条判断的提示
+      if (messages[0].content.includes('"route"')) {
+        seen.push(String(messages[1].content).split('现在这一条：')[1]);
+        return reply('{"route":"digest"}');
+      }
       if (!messages[0].content.includes('编号的一批')) return reply('好的');
       seen.push(String(messages[1].content));
       if (batches++) return reply('{"1":"digest"}');
@@ -287,7 +294,7 @@ test('急事边生成边提醒；被聊天打断后，提醒过的不重判', as
       return reply('');
     },
   };
-  const agent = new Agent(model, { batchWaitMs: 0 });
+  const agent = new Agent(model, { batchWaitMs: 5 });
   agent.ingest(msg('甲急'));
   agent.ingest(msg('乙'));
   await first;
@@ -324,4 +331,16 @@ test('整批回答读不出来时逐条补判，急事照样提醒', async () =>
   await agent.drain();
   assert.deepEqual(agent.decisions.map((d) => d.route), ['now', 'digest']);
   assert.equal(agent.usage.failedBatches, 1);
+});
+
+test('只有一条时用单条判断的提示，用户规则照样带上', async () => {
+  const systems: string[] = [];
+  const agent = new Agent(new FakeModel(1000, (messages) => {
+    systems.push(String(messages[0].content));
+    return '{"route":"ignore"}';
+  }), { batchWaitMs: 0 });
+  agent.ingest(msg('哈哈'));
+  await agent.drain();
+  assert.ok(systems[0].includes('"route"') && !systems[0].includes('编号的一批'));
+  assert.equal(agent.decisions[0].route, 'ignore');
 });

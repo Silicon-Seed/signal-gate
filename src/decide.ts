@@ -29,9 +29,9 @@ export function recentContext(recent: SignalEvent[]): string {
   return '最近的信号：\n' + recent.slice(-20).map((e) => `- ${describe(e)}`).join('\n');
 }
 
-export function decisionMessages(e: SignalEvent, recent: SignalEvent[] = [], profile = PROFILE): Message[] {
+export function decisionMessages(e: SignalEvent, recent: SignalEvent[] = [], profile = PROFILE, rulesText = ''): Message[] {
   return [
-    { role: 'system', content: `${profile}\n只输出 JSON：{"route":"now|digest|log|ignore","reason":"不超过20字"}` },
+    { role: 'system', content: `${profile}${rulesText ? `\n用户定的规则：\n${rulesText}` : ''}\n只输出 JSON：{"route":"now|digest|log|ignore","reason":"不超过20字"}` },
     { role: 'user', content: `${recentContext(recent)}\n\n现在这一条：${describe(e)}` },
   ];
 }

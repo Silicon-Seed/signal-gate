@@ -342,7 +342,11 @@ export class Agent {
     const stop = new AbortController();
     // 被打断过一次的批次不能再打断，免得一直轮不到
     this.background = { stop, preemptible: !this.preempted };
-    const messages = batchMessages(batch.map((w) => w.event), this.rules.asText(), this.options.profile);
+    // 只有一条时按单条判：35B 面对“一批一条”常改写长篇分析，单条的提示它答得稳
+    const alone = batch.length === 1;
+    const messages = alone
+      ? decisionMessages(batch[0].event, [], this.options.profile, this.rules.asText())
+      : batchMessages(batch.map((w) => w.event), this.rules.asText(), this.options.profile);
     // 急的一写出来就提醒，不等整批写完；这些条之后不再重判
     const told = new Set<number>();
     const tell = (soFar: string) => {
@@ -354,8 +358,11 @@ export class Agent {
     };
     const untold = () => batch.filter((_, i) => !told.has(i + 1));
     try {
-      const reply = await this.call(messages, 100 + 20 * batch.length, stop.signal, { stop: BATCH_STOP, onText: tell });
-      const result = parseBatch(reply.text, batch.length);
+      const reply = await this.call(messages, 100 + 20 * batch.length, stop.signal, alone ? {} : { stop: BATCH_STOP, onText: tell });
+      const route = alone ? parseRoute(reply.text) : null;
+      const result = alone
+        ? route && { now: new Set(route === 'now' ? [1] : []), digest: new Set(route === 'digest' ? [1] : []), unanswered: new Set<number>() }
+        : parseBatch(reply.text, batch.length);
       // 模型偶尔不按格式回答（比如改用长篇分析），原样重问只会得到同样的话，改成单条补判
       if (!result) this.usage.failedBatches++;
       batch.forEach((item, i) => {
