@@ -36,14 +36,23 @@ export function decisionMessages(e: SignalEvent, recent: SignalEvent[] = [], pro
   ];
 }
 
-/** 编号列表；同一来源连着出现时只写一次标题，省掉重复的前缀 */
+const senderOf = (e: SignalEvent) => (typeof e.value === 'string' ? /^\[[^\]]{1,20}\]\s*/.exec(e.value)?.[0] : undefined);
+const RUN = 3; // 同一发送人连着这么多条，名字只写一次
+
+/** 编号列表；同一来源（刷屏时连同发送人）连着出现时只写一次标题，省掉重复的前缀 */
 export function batchList(events: SignalEvent[]): string {
   const out: string[] = [];
+  const key = (e: SignalEvent) => `${e.source} ${e.kind} ${senderOf(e) ?? ''}`;
   let heading = '';
+  let end = 0, prefix = ''; // 当前这串同一发送人的结束位置和要省掉的名字
   events.forEach((e, i) => {
-    const next = `${e.source} ${e.kind}`;
+    if (i >= end) {
+      for (end = i + 1; end < events.length && key(events[end]) === key(e); end++);
+      prefix = end - i >= RUN ? (senderOf(e) ?? '') : '';
+    }
+    const next = `${e.source} ${e.kind}${prefix ? `｜${prefix.trim()}` : ''}`;
     if (next !== heading) out.push(`【${(heading = next)}】`);
-    out.push(`${i + 1}. ${e.value ?? ''}${e.unit}`);
+    out.push(`${i + 1}. ${String(e.value ?? '').slice(prefix.length)}${e.unit}`);
   });
   return out.join('\n');
 }

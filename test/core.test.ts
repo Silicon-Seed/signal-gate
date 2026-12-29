@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { normalize } from '../src/event.ts';
 import { Store } from '../src/store.ts';
 import { FakeModel } from '../src/model.ts';
-import { parseRoute } from '../src/decide.ts';
+import { batchList, parseRoute } from '../src/decide.ts';
 import { scenarios } from '../bench/scenarios.ts';
 import { runBaseline, usageOf } from '../bench/baseline.ts';
 import { score } from '../bench/score.ts';
@@ -75,4 +75,9 @@ test('基线：每一项正好调用一次模型', async () => {
   assert.equal(s.modelCalls, items.length);
   assert.equal(s.errors, 0);
   assert.equal(s.urgentTotal, 8);
+});
+
+test('同一发送人连着三条以上，名字只写一次', () => {
+  const list = batchList(['[群] 甲', '[群] 乙', '[群] 丙', '[房东] 漏水了'].map((value, i) => normalize({ id: `b${i}`, source: 'notify.im', kind: 'message', value })));
+  assert.equal(list, '【notify.im message｜[群]】\n1. 甲\n2. 乙\n3. 丙\n【notify.im message】\n4. [房东] 漏水了');
 });
