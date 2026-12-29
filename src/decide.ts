@@ -62,8 +62,7 @@ export function batchMessages(events: SignalEvent[], rulesText = '', profile = P
     {
       role: 'system',
       content: `${profile}${rulesText ? `\n用户定的规则：\n${rulesText}` : ''}
-下面是编号的一批信号。按编号逐条给结论，每条都要给。只输出 JSON 对象，键是编号，值是 now/digest/log/ignore，例如 {"1":"ignore","2":"now"}
-拿不准是 now 还是 digest 时，写 now。`,
+下面是编号的一批信号。按编号逐条给结论，每条都要给。只输出 JSON 对象，键是编号，值是 now/digest/log/ignore，例如 {"1":"ignore","2":"now"}`,
     },
     { role: 'user', content: batchList(events) },
   ];
