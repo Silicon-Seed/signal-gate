@@ -312,3 +312,16 @@ test('刷屏的群不挡别人：后到的单条消息排进下一批最前面',
   assert.ok(at <= 1 && batches[at].indexOf('漏水了') < batches[at].indexOf('闲聊'), '房东排在群消息前面');
   assert.equal(agent.decisions.length, 13);
 });
+
+test('整批回答读不出来时逐条补判，急事照样提醒', async () => {
+  const model = new FakeModel(1000, (messages) => {
+    if (messages[0].content.includes('编号的一批')) return 'Let me analyze each message';
+    return JSON.stringify({ route: String(messages[1].content).split('现在这一条：')[1].includes('急') ? 'now' : 'ignore' });
+  });
+  const agent = new Agent(model, { batchWaitMs: 5 });
+  agent.ingest(msg('甲急'));
+  agent.ingest(msg('乙'));
+  await agent.drain();
+  assert.deepEqual(agent.decisions.map((d) => d.route), ['now', 'digest']);
+  assert.equal(agent.usage.failedBatches, 1);
+});

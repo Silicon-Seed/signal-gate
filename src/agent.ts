@@ -354,15 +354,14 @@ export class Agent {
     };
     const untold = () => batch.filter((_, i) => !told.has(i + 1));
     try {
-      let result = null;
-      for (let attempt = 0; attempt < 2 && !result; attempt++) {
-        const reply = await this.call(messages, 100 + 20 * batch.length, stop.signal, { stop: BATCH_STOP, onText: tell });
-        result = parseBatch(reply.text, batch.length);
-      }
-      if (!result) throw new Error('unreadable reply');
+      const reply = await this.call(messages, 100 + 20 * batch.length, stop.signal, { stop: BATCH_STOP, onText: tell });
+      const result = parseBatch(reply.text, batch.length);
+      // 模型偶尔不按格式回答（比如改用长篇分析），原样重问只会得到同样的话，改成单条补判
+      if (!result) this.usage.failedBatches++;
       batch.forEach((item, i) => {
         if (told.has(i + 1)) return;
-        if (result.now.has(i + 1)) this.decide(item, 'now', '模型判断要立刻处理');
+        if (!result || result.unanswered.has(i + 1)) this.rechecks.push(item);
+        else if (result.now.has(i + 1)) this.decide(item, 'now', '模型判断要立刻处理');
         else if (result.digest.has(i + 1) && this.options.recheck && needsRecheck(item.event)) this.rechecks.push(item);
         else if (result.digest.has(i + 1)) this.decide(item, 'digest', '模型判断可以晚点看');
         else this.decide(item, 'ignore', '模型判断可以忽略');

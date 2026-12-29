@@ -193,6 +193,7 @@ if (process.argv.includes('--tune')) {
 const sizeAt = process.argv.indexOf('--size');
 const size = sizeAt >= 0 ? Number(process.argv[sizeAt + 1]) : 8;
 const said = new Map<string, Record<string, boolean>>();
+let fallbacks = 0;
 for (const mode of ['batch', 'single']) {
   const marks: Record<string, boolean> = {};
   if (mode === 'batch') {
@@ -200,7 +201,14 @@ for (const mode of ['batch', 'single']) {
       const group = items.slice(i, i + size);
       const reply = await model.complete({ messages: batchMessages(group.map((x) => x.event)), maxTokens: 100 + 20 * group.length, stop: BATCH_STOP });
       const parsed = parseBatch(reply.text, group.length);
-      group.forEach((x, n) => { marks[x.event.id] = parsed?.now.has(n + 1) ?? false; });
+      // 和程序一样：读不出或漏答的单条补判
+      for (const [n, x] of group.entries()) {
+        if (parsed && !parsed.unanswered.has(n + 1)) marks[x.event.id] = parsed.now.has(n + 1);
+        else {
+          fallbacks++;
+          marks[x.event.id] = parseRoute((await model.complete({ messages: decisionMessages(x.event), maxTokens: 100 })).text) === 'now';
+        }
+      }
     }
   } else {
     for (const x of items) {
@@ -212,6 +220,7 @@ for (const mode of ['batch', 'single']) {
 }
 
 const summary: Record<string, unknown> = { model: name, set: file ? 'blind' : heldout ? 'heldout' : 'dev', size };
+summary.fallbacks = fallbacks;
 const wrong = [];
 for (const [mode, marks] of said) {
   const missed = items.filter((x) => x.urgent && !marks[x.event.id]);
