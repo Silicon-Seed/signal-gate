@@ -16,6 +16,7 @@ const name = process.env.MODEL_NAME!;
 const model = new OpenAIModel(process.env.MODEL_BASE_URL || 'http://127.0.0.1:8000/v1', name, process.env.MODEL_API_KEY);
 let tokens = 0;
 let shown = 0;
+let misaligned = 0;
 const ask = async (messages: Message[], maxTokens = 300) => {
   const r = await model.complete({ messages, maxTokens });
   if (process.env.SHOW && shown++ < 1) console.log(JSON.stringify({ label: 'sample', completionTokens: r.completionTokens, items: String(messages[1].content).split('\n').filter((l) => /^\d/.test(l)).length, reply: r.text.slice(0, 160) }));
@@ -93,6 +94,12 @@ const VARIANTS: Record<string, Variant> = {
     return group.map((_, i) => now.has(i + 1));
   },
   compact: perItem('按编号逐条给结论，每条都要给。只输出 JSON 对象，键是编号，值是 now/digest/log/ignore，写成一行、不要空格，例如 {"1":"ignore","2":"now"}', (v) => v),
+  array: async (group) => {
+    const text = await ask(reformat(group, `按编号顺序逐条给结论，每条都要给，一共 ${group.length} 个。只输出 JSON 数组，每个元素是 now/digest/log/ignore，例如 ["ignore","now"]`), 100 + 12 * group.length);
+    const words = [...text.matchAll(/"(now|digest|log|ignore)"/g)].map((m) => m[1]);
+    if (words.length !== group.length) misaligned++;
+    return group.map((_, i) => words[i] === 'now');
+  },
   mini: async (group) => {
     const out = [];
     for (const g of group) out.push(/是/.test(await ask([{ role: 'system', content: `${LOSS}用户是上班族。这条要立刻提醒吗？只答是或否。` }, { role: 'user', content: String(g.event.value) }], 4)));
@@ -118,7 +125,7 @@ for (const [label, variant] of Object.entries(VARIANTS)) {
     });
   }
   const urgent = items.filter((x) => x.urgent).length;
-  console.log(JSON.stringify({ model: name, label, size: SIZE, missed: `${missed}/${urgent}`, falseAlarm: `${falseAlarm}/${items.length - urgent}`, tokensPerItem: Math.round(tokens / items.length) }));
+  console.log(JSON.stringify({ model: name, label, size: SIZE, misaligned, missed: `${missed}/${urgent}`, falseAlarm: `${falseAlarm}/${items.length - urgent}`, tokensPerItem: Math.round(tokens / items.length) }));
   all.push({ label, wrong });
 }
 mkdirSync(new URL('out/', import.meta.url), { recursive: true });
