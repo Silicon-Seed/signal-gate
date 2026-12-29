@@ -19,7 +19,7 @@
 | 独立可安装、架构文档、单元测试 | ✅ | 零依赖；`docs/architecture.md`；`npm test` |
 | 一键复现 | 🟡 | `npm test`、`npm run story`；已在另一台 Mac（M4，Node 26）上用从 GitHub 新下载的代码跑通测试和演示；真模型评测需自备模型，未换机复现 |
 | 失败案例分析 | ✅ | `docs/report.md`，含刁钻题漏报 |
-| 急事判断质量 | 🟡 | 盲测漏报 9B 1/24、35B 6/24 |
+| 急事判断质量 | 🟡 | 盲测漏报：攒批 9B 6/60、35B 8/60 |
 | 演示视频 | ⬜ | 脚本见 `docs/demo-script.md`，需队员录制 |
 | GitHub 和魔搭同步开源 | 🟡 | GitHub 已公开；**缺魔搭仓库和许可证** |
 | 接入 Linger（可选） | 🟡 | `integrations/linger/`，按公开接口写并有模拟测试；**未在 Linger 里实测** |
