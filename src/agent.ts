@@ -1,5 +1,5 @@
 // 事件先本地过滤，剩下的攒批交给模型；聊天永远优先。
-import { createContext, type ContextBuilder, type Strategy } from './context.ts';
+import { createContext, threadOf, type ContextBuilder, type Strategy } from './context.ts';
 import { BATCH_STOP, batchMessages, chatMessages, decisionMessages, describe, digestMessages, imageMessages, parseBatch, parseRoute, PROFILE, type Route } from './decide.ts';
 import type { SignalEvent } from './event.ts';
 import { textOf, type Message, type Model, type Reply } from './model.ts';
@@ -17,10 +17,12 @@ export interface Options {
   chatPriority: boolean;
   urgentHints: boolean; // 两类明摆着要马上看的通知本地直接提醒，见 rules.ts
   recheck: boolean; // 批量判成汇总、又带时间或催促的，再单条问一次
+  contextBudget: number; // 聊天背景最多多少字
   context: Strategy; // 聊天时背景怎么整理，见 context.ts
   profile: string; // 系统提示开头，见 decide.ts 的 profileOf
 }
 
+const FLOOD = 5; // 同一个发送人攒了超过这么多条就算刷屏
 const BUSY_BATCH = 3;
 const MAX_KEPT = 5000; // 常驻运行时内存里最多留多少条记录
 const IMAGE_GAP_MS = 30_000; // 同一摄像头两次看图的最短间隔
@@ -36,6 +38,7 @@ export const DEFAULTS: Options = {
   urgentHints: false,
   recheck: false,
   context: 'ledger',
+  contextBudget: 800,
   profile: PROFILE,
 };
 
@@ -105,7 +108,7 @@ export class Agent {
   constructor(model: Model, options: Partial<Options> = {}, store: Store | null = null) {
     this.model = model;
     this.options = { ...DEFAULTS, ...options };
-    this.memory = createContext(this.options.context);
+    this.memory = createContext(this.options.context, { budget: this.options.contextBudget });
     this.store = store;
     this.undigested = store?.held() ?? [];
     // 上次没处理完的接着处理。放到下一拍，等调用方装好规则和回调
@@ -256,6 +259,16 @@ export class Agent {
     });
   }
 
+  /** 取下一批。刷屏的排后面，别让一个群的闲聊把别人的事堵住；只改先后，不改判断 */
+  private takeBatch(size: number): Waiting[] {
+    const pending = new Map<string, number>();
+    const key = (w: Waiting) => threadOf(w.event).key;
+    for (const w of this.buffer) pending.set(key(w), (pending.get(key(w)) ?? 0) + 1);
+    const loud = (w: Waiting) => Number(pending.get(key(w))! > FLOOD);
+    this.buffer.sort((a, b) => loud(a) - loud(b));
+    return this.buffer.splice(0, size);
+  }
+
   private decide(item: Waiting, route: Route, reason: string): void {
     // 静默时段里不急的提醒攒起来，安全告警照常
     if (route === 'now' && !isAlarm(item.event) && inQuietHours(this.rules.quiet, this.hour())) {
@@ -308,7 +321,7 @@ export class Agent {
         break;
       }
       this.lastBatch = Math.min(this.buffer.length, batchSize);
-      void this.runBatch(this.buffer.splice(0, batchSize));
+      void this.runBatch(this.takeBatch(batchSize));
     }
 
     if (!this.running && !this.restoring.length && !this.buffer.length && !this.rechecks.length && !this.chats.length && !this.images.size) {

@@ -297,3 +297,18 @@ test('急事边生成边提醒；被聊天打断后，提醒过的不重判', as
   assert.deepEqual(agent.decisions.map((d) => d.event.value), ['甲急', '乙']);
   assert.ok(!seen[1].includes('甲急'), '重做时不带已经提醒过的');
 });
+
+test('刷屏的群不挡别人：后到的单条消息排进下一批最前面', async () => {
+  const batches: string[] = [];
+  const model = new FakeModel(1000, (messages) => {
+    if (messages[0].content.includes('编号的一批')) batches.push(String(messages[1].content));
+    return verdicts(messages, () => 'ignore');
+  });
+  const agent = new Agent(model, { batchWaitMs: 5, batchSize: 3 });
+  for (let i = 0; i < 12; i++) agent.ingest(msg(`[群] 闲聊${i}`));
+  agent.ingest(msg('[房东] 漏水了'));
+  await agent.drain();
+  const at = batches.findIndex((b) => b.includes('漏水了'));
+  assert.ok(at <= 1 && batches[at].indexOf('漏水了') < batches[at].indexOf('闲聊'), '房东排在群消息前面');
+  assert.equal(agent.decisions.length, 13);
+});
