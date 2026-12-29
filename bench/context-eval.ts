@@ -1,7 +1,7 @@
 // 几种背景整理方式哪个答得准、哪个省。
 // 用法：node bench/context-eval.ts [--heldout] [--budget 2000] [--delta 600] [--fake]
 // 用标准路由喂给各种做法，只比整理方式，不掺分类模型的对错。--fake 只验证流程，准确率没有意义。
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { createContext, STRATEGIES, type ContextLimits } from '../src/context.ts';
 import { chatMessages, profileOf } from '../src/decide.ts';
@@ -11,6 +11,7 @@ import { DEV, HELDOUT, timeline, type Question } from './context-cases.ts';
 const { values } = parseArgs({
   options: {
     heldout: { type: 'boolean', default: false },
+    file: { type: 'string' }, // 外部题目（JSON 里的 scenarios），盲测用
     fake: { type: 'boolean', default: false },
     budget: { type: 'string', default: '2000' },
     delta: { type: 'string', default: '600' },
@@ -34,8 +35,8 @@ function correct(answer: string, { must, mustNot }: Question): boolean {
   return must.every((group) => group.some(has)) && !mustNot.some(has);
 }
 
-const set = values.heldout ? 'heldout' : 'dev';
-const scenarios = values.heldout ? HELDOUT : DEV;
+const set = values.file ? 'blind' : values.heldout ? 'heldout' : 'dev';
+const scenarios: typeof DEV = values.file ? JSON.parse(readFileSync(values.file, 'utf8')).scenarios : values.heldout ? HELDOUT : DEV;
 const records = [];
 const summaries = [];
 for (const strategy of STRATEGIES) {

@@ -1,7 +1,7 @@
 // 急不急判得准不准（刁钻题）。用法：node bench/judge-eval.ts [--heldout] [--repeat 3]
 //       只跑开发题：--compare 比较四种（原样、+hints、+recheck、都开）；--hints / --recheck 只跑指定的一种
 // 回放里的急事措辞直白，这里换成“急但不明说”和“看着急其实不急”。标准答案在看到模型输出之前写好。
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Agent } from '../src/agent.ts';
 import { batchMessages, decisionMessages, parseBatch, parseRoute } from '../src/decide.ts';
 import { normalize, type SignalEvent } from '../src/event.ts';
@@ -76,7 +76,18 @@ const name = process.env.MODEL_NAME;
 if (!name) throw new Error('请设置 MODEL_NAME');
 const model = new OpenAIModel(process.env.MODEL_BASE_URL || 'http://127.0.0.1:8000/v1', name, process.env.MODEL_API_KEY);
 const heldout = process.argv.includes('--heldout');
-const set = heldout ? HELDOUT : DEV;
+// --file：外部盲测题（JSON 里的 messages）。只考不调
+const fileAt = process.argv.indexOf('--file');
+const file = fileAt >= 0 ? process.argv[fileAt + 1] : null;
+if (file && (process.argv.includes('--tune') || process.argv.includes('--compare'))) throw new Error('盲测题不用来调参');
+type External = { source: Case[0]; text: string; route: string };
+const external: External[] = file ? JSON.parse(readFileSync(file, 'utf8')).messages : [];
+const set = file
+  ? {
+      urgent: external.filter((m) => m.route === 'now').map((m): Case => [m.source, m.text]),
+      calm: external.filter((m) => m.route !== 'now').map((m): Case => [m.source, m.text]),
+    }
+  : heldout ? HELDOUT : DEV;
 
 const cases = [...set.urgent.map((c) => ({ c, urgent: true })), ...set.calm.map((c) => ({ c, urgent: false }))];
 // 固定的打乱顺序：步长与总数互质
@@ -197,7 +208,7 @@ for (const mode of ['batch', 'single']) {
   said.set(mode, marks);
 }
 
-const summary: Record<string, unknown> = { model: name, set: heldout ? 'heldout' : 'dev' };
+const summary: Record<string, unknown> = { model: name, set: file ? 'blind' : heldout ? 'heldout' : 'dev' };
 const wrong = [];
 for (const [mode, marks] of said) {
   const missed = items.filter((x) => x.urgent && !marks[x.event.id]);
