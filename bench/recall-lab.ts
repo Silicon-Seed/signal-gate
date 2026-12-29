@@ -55,6 +55,17 @@ const perItem = (format: string, route: (v: unknown) => unknown): Variant => asy
   return group.map((_, i) => route(json[String(i + 1)]) === 'now');
 };
 
+const reformat = (group: Item[], format: string) =>
+  withSystem(batchMessages(group.map((g) => g.event)), (s) => s.replace(/按编号逐条给结论.*$/s, format));
+const partition = (format: string): Variant => async (group) => {
+  const now = numbers(await ask(reformat(group, format), 100 + 8 * group.length), 'now', group.length);
+  return group.map((_, i) => now.has(i + 1));
+};
+const codes = (format: string): Variant => async (group) => {
+  const text = await ask(reformat(group, format), 100 + 12 * group.length);
+  return group.map((_, i) => new RegExp(`"${i + 1}"\\s*:\\s*"n"`).test(text));
+};
+
 const VARIANTS: Record<string, Variant> = {
   single: async (group) => { const out = []; for (const g of group) out.push(await one(g.event)); return out; },
   now: batch(),
@@ -71,6 +82,9 @@ const VARIANTS: Record<string, Variant> = {
   'per-item': perItem('按编号逐条给结论，每条都要给。只输出 JSON 对象，键是编号，值是 now/digest/log/ignore，例如 {"1":"ignore","2":"now"}', (v) => v),
   'per-item-why': perItem('按编号逐条处理，每条都要给：先用不超过8个字写出半小时不处理的后果（没有写无），再给结论 now/digest/log/ignore。只输出 JSON 对象，例如 {"1":["无","ignore"],"2":["赶不上车","now"]}', (v) => (Array.isArray(v) ? v[1] : v)),
   'loss-per-item-why': perItem(`${LOSS}\n按编号逐条处理，每条都要给：先用不超过8个字写出半小时不处理的后果（没有写无），再给结论 now/digest/log/ignore。只输出 JSON 对象，例如 {"1":["无","ignore"],"2":["赶不上车","now"]}`, (v) => (Array.isArray(v) ? v[1] : v)),
+  'all-now-first': partition('把每个编号恰好放进一类，一个都不能漏。只输出 JSON：{"now":[],"digest":[],"ignore":[]}'),
+  'all-now-last': partition('把每个编号恰好放进一类，一个都不能漏。只输出 JSON：{"ignore":[],"digest":[],"now":[]}'),
+  letters: codes('按编号逐条给结论，每条都要给。n=立刻提醒，d=晚点汇总，x=忽略或只记录。只输出 JSON，例如 {"1":"x","2":"n"}'),
   mini: async (group) => {
     const out = [];
     for (const g of group) out.push(/是/.test(await ask([{ role: 'system', content: `${LOSS}用户是上班族。这条要立刻提醒吗？只答是或否。` }, { role: 'user', content: String(g.event.value) }], 4)));
