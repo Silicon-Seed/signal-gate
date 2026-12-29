@@ -31,7 +31,7 @@ export const DEFAULTS: Options = {
   concurrency: 1,
   batchSize: 30,
   batchWaitMs: 1000,
-  busyWaitMs: 3000,
+  busyWaitMs: 5000,
   dedupeWindowMs: 60_000,
   localTriage: true,
   chatPriority: true,

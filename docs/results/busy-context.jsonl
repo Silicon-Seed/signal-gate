@@ -1,0 +1,36 @@
+{"model":"Qwen3.5-9B-4bit","label":"now","size":30,"misaligned":0,"missed":"7/264","falseAlarm":"38/400","tokensPerItem":42}
+{"model":"Qwen3.5-9B-4bit","label":"merged","size":30,"misaligned":0,"missed":"7/264","falseAlarm":"23/400","tokensPerItem":42}
+{"model":"Qwen3.5-9B-4bit","label":"now","size":8,"misaligned":0,"missed":"11/264","falseAlarm":"74/400","tokensPerItem":56}
+{"model":"Qwen3.5-9B-4bit","label":"merged","size":8,"misaligned":0,"missed":"8/264","falseAlarm":"44/400","tokensPerItem":58}
+## bench/context-eval.ts --file bench/blind.json --budget 800 --busy 0
+{"model":"Qwen3.5-9B-4bit","set":"blind","strategy":"recent","budget":800,"deltaLimit":600,"correct":"26/28","accuracy":0.929,"avgPromptTokens":528,"prefixReuse":0.976}
+{"model":"Qwen3.5-9B-4bit","set":"blind","strategy":"ledger","budget":800,"deltaLimit":600,"correct":"27/28","accuracy":0.964,"avgPromptTokens":668,"prefixReuse":0.743}
+{"model":"Qwen3.5-9B-4bit","set":"blind","strategy":"incremental","budget":800,"deltaLimit":600,"correct":"21/28","accuracy":0.75,"avgPromptTokens":546,"prefixReuse":0.964}
+## bench/context-eval.ts --file bench/blind.json --budget 800 --busy 60
+{"model":"Qwen3.5-9B-4bit","set":"blind","strategy":"recent","budget":800,"deltaLimit":600,"correct":"13/28","accuracy":0.464,"avgPromptTokens":553,"prefixReuse":0.571}
+{"model":"Qwen3.5-9B-4bit","set":"blind","strategy":"ledger","budget":800,"deltaLimit":600,"correct":"16/28","accuracy":0.571,"avgPromptTokens":742,"prefixReuse":0.57}
+{"model":"Qwen3.5-9B-4bit","set":"blind","strategy":"incremental","budget":800,"deltaLimit":600,"correct":"7/28","accuracy":0.25,"avgPromptTokens":374,"prefixReuse":0.934}
+## bench/context-eval.ts --file bench/blind.json --budget 800 --busy 200
+{"model":"Qwen3.5-9B-4bit","set":"blind","strategy":"recent","budget":800,"deltaLimit":600,"correct":"7/28","accuracy":0.25,"avgPromptTokens":584,"prefixReuse":0.307}
+{"model":"Qwen3.5-9B-4bit","set":"blind","strategy":"ledger","budget":800,"deltaLimit":600,"correct":"12/28","accuracy":0.429,"avgPromptTokens":734,"prefixReuse":0.367}
+{"model":"Qwen3.5-9B-4bit","set":"blind","strategy":"incremental","budget":800,"deltaLimit":600,"correct":"6/28","accuracy":0.214,"avgPromptTokens":398,"prefixReuse":0.902}
+## bench/context-eval.ts --budget 800 --busy 200
+{"model":"Qwen3.5-9B-4bit","set":"dev","strategy":"recent","budget":800,"deltaLimit":600,"correct":"10/25","accuracy":0.4,"avgPromptTokens":579,"prefixReuse":0.38}
+{"model":"Qwen3.5-9B-4bit","set":"dev","strategy":"ledger","budget":800,"deltaLimit":600,"correct":"21/25","accuracy":0.84,"avgPromptTokens":766,"prefixReuse":0.439}
+{"model":"Qwen3.5-9B-4bit","set":"dev","strategy":"incremental","budget":800,"deltaLimit":600,"correct":"10/25","accuracy":0.4,"avgPromptTokens":457,"prefixReuse":0.916}
+## bench/context-eval.ts --file bench/blind.json --budget 800 --busy 0
+{"model":"Qwen4-35B-A3B-4bit","set":"blind","strategy":"recent","budget":800,"deltaLimit":600,"correct":"26/28","accuracy":0.929,"avgPromptTokens":539,"prefixReuse":0.976}
+{"model":"Qwen4-35B-A3B-4bit","set":"blind","strategy":"ledger","budget":800,"deltaLimit":600,"correct":"27/28","accuracy":0.964,"avgPromptTokens":679,"prefixReuse":0.743}
+{"model":"Qwen4-35B-A3B-4bit","set":"blind","strategy":"incremental","budget":800,"deltaLimit":600,"correct":"19/28","accuracy":0.679,"avgPromptTokens":557,"prefixReuse":0.964}
+## bench/context-eval.ts --file bench/blind.json --budget 800 --busy 60
+{"model":"Qwen4-35B-A3B-4bit","set":"blind","strategy":"recent","budget":800,"deltaLimit":600,"correct":"12/28","accuracy":0.429,"avgPromptTokens":564,"prefixReuse":0.571}
+{"model":"Qwen4-35B-A3B-4bit","set":"blind","strategy":"ledger","budget":800,"deltaLimit":600,"correct":"15/28","accuracy":0.536,"avgPromptTokens":753,"prefixReuse":0.57}
+{"model":"Qwen4-35B-A3B-4bit","set":"blind","strategy":"incremental","budget":800,"deltaLimit":600,"correct":"3/28","accuracy":0.107,"avgPromptTokens":385,"prefixReuse":0.934}
+## bench/context-eval.ts --file bench/blind.json --budget 800 --busy 200
+{"model":"Qwen4-35B-A3B-4bit","set":"blind","strategy":"recent","budget":800,"deltaLimit":600,"correct":"5/28","accuracy":0.179,"avgPromptTokens":595,"prefixReuse":0.307}
+{"model":"Qwen4-35B-A3B-4bit","set":"blind","strategy":"ledger","budget":800,"deltaLimit":600,"correct":"11/28","accuracy":0.393,"avgPromptTokens":745,"prefixReuse":0.367}
+{"model":"Qwen4-35B-A3B-4bit","set":"blind","strategy":"incremental","budget":800,"deltaLimit":600,"correct":"3/28","accuracy":0.107,"avgPromptTokens":409,"prefixReuse":0.902}
+## bench/context-eval.ts --budget 800 --busy 200
+{"model":"Qwen4-35B-A3B-4bit","set":"dev","strategy":"recent","budget":800,"deltaLimit":600,"correct":"4/25","accuracy":0.16,"avgPromptTokens":590,"prefixReuse":0.38}
+{"model":"Qwen4-35B-A3B-4bit","set":"dev","strategy":"ledger","budget":800,"deltaLimit":600,"correct":"18/25","accuracy":0.72,"avgPromptTokens":777,"prefixReuse":0.439}
+{"model":"Qwen4-35B-A3B-4bit","set":"dev","strategy":"incremental","budget":800,"deltaLimit":600,"correct":"8/25","accuracy":0.32,"avgPromptTokens":468,"prefixReuse":0.916}

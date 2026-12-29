@@ -1,0 +1,12 @@
+{"model":"Qwen3.5-9B-4bit","label":"now","size":30,"misaligned":0,"missed":"2/60","falseAlarm":"10/90","tokensPerItem":43}
+{"model":"Qwen3.5-9B-4bit","label":"old","size":30,"misaligned":0,"missed":"1/60","falseAlarm":"15/90","tokensPerItem":42}
+{"model":"Qwen3.5-9B-4bit","label":"now","size":8,"misaligned":0,"missed":"1/60","falseAlarm":"17/90","tokensPerItem":59}
+{"model":"Qwen3.5-9B-4bit","label":"old","size":8,"misaligned":0,"missed":"1/60","falseAlarm":"24/90","tokensPerItem":57}
+{"model":"Qwen3.5-9B-4bit","set":"blind","size":30,"fallbacks":0,"batch":{"missed":"1/60","falseAlarm":"10/90"},"single":{"missed":"2/60","falseAlarm":"37/90"}}
+{"model":"Qwen3.5-9B-4bit","set":"blind","size":8,"fallbacks":0,"batch":{"missed":"3/60","falseAlarm":"15/90"},"single":{"missed":"2/60","falseAlarm":"37/90"}}
+{"model":"Qwen4-35B-A3B-4bit","label":"now","size":30,"misaligned":0,"missed":"2/60","falseAlarm":"0/90","tokensPerItem":45}
+{"model":"Qwen4-35B-A3B-4bit","label":"old","size":30,"misaligned":0,"missed":"2/60","falseAlarm":"0/90","tokensPerItem":45}
+{"model":"Qwen4-35B-A3B-4bit","label":"now","size":8,"misaligned":0,"missed":"1/60","falseAlarm":"1/90","tokensPerItem":88}
+{"model":"Qwen4-35B-A3B-4bit","label":"old","size":8,"misaligned":0,"missed":"6/60","falseAlarm":"0/90","tokensPerItem":89}
+{"model":"Qwen4-35B-A3B-4bit","set":"blind","size":30,"fallbacks":0,"batch":{"missed":"1/60","falseAlarm":"1/90"},"single":{"missed":"2/60","falseAlarm":"13/90"}}
+{"model":"Qwen4-35B-A3B-4bit","set":"blind","size":8,"fallbacks":16,"batch":{"missed":"2/60","falseAlarm":"1/90"},"single":{"missed":"2/60","falseAlarm":"13/90"}}

@@ -1,0 +1,6 @@
+{"model":"Qwen3.5-9B-4bit","set":"blind","strategy":"ledger","budget":2000,"correct":"25/28","accuracy":0.893,"avgPromptTokens":1731,"prefixReuse":0.749}
+{"model":"Qwen3.5-9B-4bit","set":"blind","strategy":"ledger","budget":2000,"correct":"19/28","accuracy":0.679,"avgPromptTokens":1749,"prefixReuse":0.4}
+{"model":"Qwen3.5-9B-4bit","set":"dev","strategy":"ledger","budget":2000,"correct":"22/25","accuracy":0.88,"avgPromptTokens":1765,"prefixReuse":0.476}
+{"model":"Qwen4-35B-A3B-4bit","set":"blind","strategy":"ledger","budget":2000,"correct":"27/28","accuracy":0.964,"avgPromptTokens":1742,"prefixReuse":0.749}
+{"model":"Qwen4-35B-A3B-4bit","set":"blind","strategy":"ledger","budget":2000,"correct":"20/28","accuracy":0.714,"avgPromptTokens":1760,"prefixReuse":0.4}
+{"model":"Qwen4-35B-A3B-4bit","set":"dev","strategy":"ledger","budget":2000,"correct":"18/25","accuracy":0.72,"avgPromptTokens":1776,"prefixReuse":0.476}
