@@ -1,0 +1,754 @@
+{
+ "messages": [
+  {
+   "source": "im",
+   "text": "[组长] 年终自评表发你了 5号之前交",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[家族群-大伯] 转发：不转不是中国人系列之冬季出行十大提醒",
+   "route": "ignore"
+  },
+  {
+   "source": "mail",
+   "text": "[券商风控] 您的融资账户维持担保比例已低于平仓线，请于今日 14:50 前追加担保物，否则将强制平仓。",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[爷爷的护工] 老爷子中午那顿降压药我忘了是喂过还是没喂，要不我再给他吃一片保险点？",
+   "route": "now"
+  },
+  {
+   "source": "calendar",
+   "text": "[日历邀请] 1月6日 14:00 季度复盘会（张经理邀请你）",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[女儿] 妈妈 有个叔叔一直敲门说是修水管的 我要开吗",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[合租群-小吴] 谁的充电宝在沙发上啊 鼓得跟个馒头一样还在充 有点烫",
+   "route": "now"
+  },
+  {
+   "source": "mail",
+   "text": "[车险公司] 您的车险将于2月3日到期，续保报价已生成。",
+   "route": "digest"
+  },
+  {
+   "source": "calendar",
+   "text": "[日历提醒] 明天 09:30 牙科复诊",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[老爸] 我在高速应急车道 车打不着了 天快黑了 我在车里坐着等你给想个办法",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[妈] 你王叔借我手机帮我\"操作理财\"呢，让我把短信里的数字念给他，一会儿再聊",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[大学同学群-班长] 明年五一聚会意向接龙，大家有空填一下",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[客户王总] 发票抬头改一下，月底前重开给我们就行",
+   "route": "digest"
+  },
+  {
+   "source": "mail",
+   "text": "[健身房] 年卡买一送一，仅限前50名，Don't miss out 🔥",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[IT小刘] 看到你电脑在往外传东西，量很大，你现在在操作吗？不是的话先把网线拔了",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[组长] the client demo link is 404 and they're dialing in at 10. it's 9:48. only your machine has the build",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[表弟] 姐我跟网上认识的那个人出来了 他让我上车去个地方 手机可能一会儿没信号",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[老婆] 开车呢 语音转的 刹车踩着感觉有点软 到底才有反应 我先开到幼儿园接了娃再说",
+   "route": "now"
+  },
+  {
+   "source": "mail",
+   "text": "[招聘平台-HR Linda] 看到您的简历很匹配我们一个岗位，方便这周找个时间聊聊吗",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[IT小刘] 你申请的新显示器到了 什么时候方便来领",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[老爸] 手机字太小了 你回来帮我调调",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[妈] 过年几号回来呀 我好提前腌点肉",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[楼盘顾问] 哥 最后两套特价房 错过等十年 今天方便来看看吗",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[妈] 我刚才做饭 左边手忽然拿不住勺子了 说话舌头有点木 可能是没睡好吧",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[老婆] 晚上回来路上带瓶酱油，家里还剩个底儿",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[楼下邻居] 你家里是不是有烟雾报警器一直在叫啊 叫了十来分钟了 你车不在家吧",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[男朋友] fyi 我把车停路边下去买个东西 狗在车里 窗关着 今天太阳好大",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[快递驿站] 您有一个包裹已到驿站，保管期7天，取件码 5-2-0831。",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[爸爸] 有个客服说我开了百万保障要扣钱，让我下了个会议软件共享屏幕，验证码在哪看啊",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[同事群-小周] 啊啊啊我追的剧大结局了 我人没了",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[妈] 你爸说胸口有点闷，坐沙发上歇会儿就好，不让我跟你说",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[群公告-热心市民] 扩散！！听说明天全城停气（去年的旧消息又转一遍）",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[宠物寄养店] 春节寄养开始预订啦，您家豆豆往年都来，需要给您留位置吗（1月15日前回复）",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[拼团群-团长] 最后3份车厘子！手慢无！！接龙接龙",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[大学群] 哈哈哈哈哈你们看这个猫 像不像班长",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[老板] 客户已经到会议室了 你人呢",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[爸] 煤气灶那边好像有点味儿，我开火试一下看看是哪里漏",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[客户王总] 合同我在机场，半小时后起飞，落地就过了签约期限了。你那版盖章页还没发我",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[闺蜜] 没事 就是跟你说一声 这些年谢谢你啊 猫粮我给你放门口了 以后它就拜托你了",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[同事群-老赵] 救命 食堂今天的红烧肉绝了 再晚去就没了哈哈哈",
+   "route": "ignore"
+  },
+  {
+   "source": "mail",
+   "text": "[Newsletter] This week in tech: 10 alarming AI trends you can't ignore",
+   "route": "ignore"
+  },
+  {
+   "source": "mail",
+   "text": "[人力资源部] 关于调整2027年弹性打卡时间的通知，元旦后生效。",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[物业] 1203业主您好，您家门磁显示入户门处于打开状态已40分钟，敲门无人应答。",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[二舅] 【转发】震惊！这三种食物一起吃等于慢性自杀，快告诉家人",
+   "route": "ignore"
+  },
+  {
+   "source": "mail",
+   "text": "[税务] 个人所得税专项附加扣除信息请于本月内确认2027年度内容。",
+   "route": "digest"
+  },
+  {
+   "source": "mail",
+   "text": "[招聘营销] HR都在用的简历模板大礼包，点击领取",
+   "route": "ignore"
+  },
+  {
+   "source": "mail",
+   "text": "[软件推广] Your PC may be at risk! Download our cleaner now for FREE",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[陌生号码] 您好我是120调度，机主家属吗？您母亲在菜市场晕倒了，请马上回电",
+   "route": "now"
+  },
+  {
+   "source": "calendar",
+   "text": "[订阅日历] 双12返场·直播间今晚8点开抢",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[前台] 有位姓周的先生说跟您约了两点面试，在大厅坐了二十分钟了，看着要走",
+   "route": "now"
+  },
+  {
+   "source": "mail",
+   "text": "[会员中心] 您的积分即将清零！立即兑换保温杯一只",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[瑜伽馆] 您的课卡还剩4次，有效期至3月底。",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[妈] 刚吃了你买的那个新药 嘴唇有点肿 嗓子眼发紧 喝点水应该就好了",
+   "route": "now"
+  },
+  {
+   "source": "mail",
+   "text": "[财务部] 您12月的差旅报销已审批通过，预计下周三到账。",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[邻居王阿姨] 小陈啊你家阳台往下滴水滴得厉害，楼下老李家天花板都鼓包了",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[HR] 你的落户材料今天17:00窗口收件截止，身份证原件还在你那儿，现在16:25，过了要等明年",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[老婆] 宝宝睡了一下午叫不太醒，额头烫得很，我再让他睡会儿？",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[妈] 你王阿姨给你介绍个装修师傅 电话发你了 开春要弄阳台就找他",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[闺蜜] 我下个月想去趟云南 你要不要一起 年假还有没有",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[老公] 周末要不要带娃去新开的那个科技馆",
+   "route": "digest"
+  },
+  {
+   "source": "mail",
+   "text": "[股票群助理] 内部消息！明天必涨停，进群领代码",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[邻居张姐] 你家水表一直在哗哗转 我记得你们一家不是回老家了吗",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[妹妹] 我面试过啦！周末请你吃饭 你挑地方",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[老婆] 浴室热水器冒了点烟 还有股糊味 娃在里面洗澡呢 我先把碗洗完",
+   "route": "now"
+  },
+  {
+   "source": "calendar",
+   "text": "[日历提醒] 15分钟后：投标文件线上递交截止（逾期系统自动关闭，不接受补交）",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[游戏队友] 上号上号 就差你一个了 快点快点急死了",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[同事阿凯] 那个接口文档我改了一版 你有空帮我看看 周四前就行",
+   "route": "digest"
+  },
+  {
+   "source": "mail",
+   "text": "[旅游网站] 三亚机票低至199！手慢无 ✈️",
+   "route": "ignore"
+  },
+  {
+   "source": "mail",
+   "text": "[外卖平台] 红包雨来啦，下午茶立减8元，限今天",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[爸] 昨晚摔那一下没事，就是今天头越来越疼，吐了两回，我睡一觉",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[同事阿凯] 我刚起身发现咖啡洒自己裤子上了 社死现场 😂",
+   "route": "ignore"
+  },
+  {
+   "source": "mail",
+   "text": "[学校教务] 各位家长：因突发停电，今日提前至 14:30 放学，请务必到校门口接走学生，学校无法留管。（当前 14:05）",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[项目经理] 年后那个项目想让你牵头 找个时间聊聊想法",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[宠物医院] 温馨提示：花花的年度疫苗下个月到期，可提前预约。",
+   "route": "digest"
+  },
+  {
+   "source": "mail",
+   "text": "[GitHub] A new comment on your pull request: \"nit: maybe rename this variable, otherwise LGTM\"",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[嫂子] 娃的旧衣服我整理了一包 下次见面给你",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[老妈] 那个公安局的同志让我别告诉任何人，我现在去银行把定期取出来转到安全账户，回头跟你说",
+   "route": "now"
+  },
+  {
+   "source": "mail",
+   "text": "[学校] 寒假作业清单及开学时间通知，请家长查阅附件。",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[老婆] 物业说电梯广告收益要业主投票 这周内扫码就行",
+   "route": "digest"
+  },
+  {
+   "source": "mail",
+   "text": "[问卷平台] 花3分钟填问卷抽取5元红包",
+   "route": "ignore"
+  },
+  {
+   "source": "calendar",
+   "text": "[共享日历] 世界企鹅日（订阅节日提醒）",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[房东] 另一个看房的现在就要签了，你要续租的话十分钟内把定金转我，不然我给他了，你东西下周得搬",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[瑜伽馆前台-小林] 亲 你包里的药瓶在响闹钟 上面写着你孩子名字 是哮喘喷雾吧？他今天好像咳得厉害，我看你老公带着他刚走",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[健身教练] 这周你缺了两次课，下周时间要不要换一下？",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[老板] 下周一的周报记得把客户流失那块单独拎出来讲一下，不急",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[运维值班] 支付回调全在报错，订单扣了钱没发货，只有你有发布权限，回个话",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[奶茶店] 您好久没来啦，送你一张第二杯半价券",
+   "route": "ignore"
+  },
+  {
+   "source": "mail",
+   "text": "[信用卡中心] 您本期账单 ¥4,286.30 已出，最后还款日为1月18日。",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[物业] 本周六上午9点到11点小区停水检修，请提前储水。",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[儿子] 爸我放学了 今天没带钥匙手机也快没电了 外面下雪我在楼道等你",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[楼下邻居] 有空的时候咱俩聊聊你家空调外机的位置呗 夏天前弄好就行",
+   "route": "digest"
+  },
+  {
+   "source": "mail",
+   "text": "[课程推广] 35岁被裁员的人都后悔没早点学这个，限时0元试听",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[房东] 明年房租想跟你聊聊 涨一点点 合同还有两个月到期 你考虑下",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[妹妹] 姐 狗子刚才把茶几上那板巧克力整个吃了…… 黑的那种",
+   "route": "now"
+  },
+  {
+   "source": "mail",
+   "text": "[燃气公司] 本月燃气费账单已生成，金额 ¥132.40，已开通自动扣款。",
+   "route": "digest"
+  },
+  {
+   "source": "mail",
+   "text": "[客户 李经理] 方案整体OK，有两处措辞想调整，下周我们约个时间过一遍。",
+   "route": "digest"
+  },
+  {
+   "source": "mail",
+   "text": "[企业培训机构] 诚邀贵司参加2027增长峰会，早鸟票倒计时",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[同事小美] 那个群发邮件你是不是排了两点发？附件里是全员工资表……现在1:48",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[陌生人] 在吗？看你头像很有眼缘，交个朋友",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[表弟] 哥 你之前用的那个记账软件叫啥来着",
+   "route": "digest"
+  },
+  {
+   "source": "mail",
+   "text": "[保险推销] 您的家人正面临风险！百万医疗险每天仅需1元",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[三姨] 帮我家孩子投个票呗 每天可以投三次 ❤️",
+   "route": "ignore"
+  },
+  {
+   "source": "mail",
+   "text": "[Apple] 您的 Apple ID 刚刚在一台新的 Windows 设备上登录（地点：越南胡志明市），受信任电话号码已发起更改。如果不是您本人，请立即前往账户页面撤销。",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[表姑] 早上好🌹愿你今天开开心心 平安喜乐",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[同事小美] 我把会议纪要放共享盘了 你那两条action item记得看下",
+   "route": "digest"
+  },
+  {
+   "source": "mail",
+   "text": "[图书馆] 您借阅的《长日将尽》将于5天后到期，可在线续借。",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[游戏助手] 您的领地正在被攻击！！快上线防守！",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[项目经理] 生产库那个脚本定的三点跑，你确认下，我刚看它连的好像是线上不是测试 现在2:41",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[兴趣群-路人甲] 有人看昨晚的球没 裁判太离谱了",
+   "route": "ignore"
+  },
+  {
+   "source": "mail",
+   "text": "[论坛摘要] 热帖：《我家着火了》——一个装修小白的踩坑日记",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[爸] 降压药还剩一个礼拜的量 你有空帮我在网上续一下",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[发小] 刚做梦梦见你中彩票了跑路不带我 绝交五分钟",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[遛狗师] doggo slipped the leash near the main road, I'm chasing him, can you come NOW? he only comes to you",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[嫂子] 屋里烧着炭盆暖和多了，就是大家都有点头晕犯困",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[业主群-12楼] 出闲置婴儿车 九成新 要的私我",
+   "route": "ignore"
+  },
+  {
+   "source": "mail",
+   "text": "[某某商城] 【紧急】您的专属优惠券今晚24点失效！！不领就亏大了",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[幼儿园张老师] 下周三亲子手工活动，欢迎家长参加，需要带一双旧袜子。",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[老公] 我出门了哈 对了汤在灶上小火煨着呢",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[妈] 暖气那个接口开始呲水了 我拿盆接着呢 一会儿就满",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[幼儿园张老师] 乐乐妈妈，今天放学是一位自称他舅舅的先生来接，说是您安排的，人在门口等着，我先问您一下",
+   "route": "now"
+  },
+  {
+   "source": "calendar",
+   "text": "[日历提醒] 现在：牙科全麻手术前最后确认电话（未接听则取消今日手术名额）",
+   "route": "now"
+  },
+  {
+   "source": "mail",
+   "text": "[中奖通知] Congratulations!!! You have WON an iPhone. Claim within 10 minutes or forfeit.",
+   "route": "ignore"
+  },
+  {
+   "source": "mail",
+   "text": "[IT部门] 您的域账号密码将在14天后过期，请及时修改。",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[室友] 你家猫把那盆百合啃了好几口 现在在吐 我看着还挺精神的应该没事吧",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[微商小雅] 亲 面膜到货啦～老客户专享第二件半价",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[项目群-产品小周] 需求评审挪到周四下午了 大家知悉",
+   "route": "digest"
+  },
+  {
+   "source": "mail",
+   "text": "[贷款中心] 您有30万额度待提取，征信花也能批，回T退订",
+   "route": "ignore"
+  },
+  {
+   "source": "calendar",
+   "text": "[日历提醒] 3天后：妈妈生日",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[舅妈] 你外婆早上出去到现在还没回来 手机在家里 她最近老忘事",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[大学室友阿哲] 药我都攒够了 今晚应该能睡个好觉了哈哈",
+   "route": "now"
+  },
+  {
+   "source": "mail",
+   "text": "[GitHub] [secret scanning] We detected an AWS access key in your public repository. The key was pushed 4 minutes ago.",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[邻居王阿姨] 你上次问的钟点工我帮你打听到了 一小时45 要的话跟我说",
+   "route": "digest"
+  },
+  {
+   "source": "mail",
+   "text": "[12306] 您候补的车票已兑现失败风险提示：订单待支付，请于20分钟内完成支付，否则车票将释放。（春运返乡 G1234）",
+   "route": "now"
+  },
+  {
+   "source": "mail",
+   "text": "[HR] 2027年度体检预约已开放，请于1月20日前选择时间和套餐。",
+   "route": "digest"
+  },
+  {
+   "source": "mail",
+   "text": "[阿里云] 您的账户余额不足，名下云服务器及数据库将于今天 18:00 释放，释放后数据无法恢复。当前时间 17:35。",
+   "route": "now"
+  },
+  {
+   "source": "mail",
+   "text": "[运维周报] 警告：上周错误率峰值偏高，已自动恢复，详见附件复盘，下次例会讨论。",
+   "route": "digest"
+  },
+  {
+   "source": "mail",
+   "text": "[理财推广] 您的账户有一笔\"待领取收益\"88888元，点击链接立即激活",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[快递小哥] 姐 你那箱冷链的胰岛素我放楼下太阳底下的柜子顶上了 柜子满了",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[宠物寄养店] 您好，豆豆从中午起一直干呕，肚子胀得像鼓一样，趴着不肯动，您看要不要我们先观察一晚？",
+   "route": "now"
+  },
+  {
+   "source": "mail",
+   "text": "[航空公司] 您的航班 MU5102 已提前至 15:40 起飞（原 17:10），值机柜台 14:55 关闭。当前时间 14:20，您尚未值机。",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[快递营销] 寄件立减6元券已发放到您账户",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[同事阿凯] 哥你是不是换头像了？你微信刚在群里发了个收款码让大家帮忙垫钱",
+   "route": "now"
+  },
+  {
+   "source": "calendar",
+   "text": "[日历邀请] 下周五 18:30 部门新年聚餐（请回复是否参加）",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[老公] 钥匙我带走了……刚想起来妈还在阳台，我顺手把阳台门反锁了",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[爸的老年群转发] 【养生】睡前拍打脚心能通血管 不看后悔",
+   "route": "ignore"
+  },
+  {
+   "source": "im",
+   "text": "[财务李姐] 付款单我这边 4 点关网银，你那个供应商尾款还差你点确认，不点就得节后了，违约金合同里写着的哈",
+   "route": "now"
+  },
+  {
+   "source": "im",
+   "text": "[招商银行] 您尾号3921的信用卡于14:02在境外消费USD 1,899.00。如非本人操作请立即致电客服冻结卡片。",
+   "route": "now"
+  },
+  {
+   "source": "mail",
+   "text": "[法务部] 保密协议模板更新，请在1月15日前完成线上签署。",
+   "route": "digest"
+  },
+  {
+   "source": "im",
+   "text": "[老公] 电梯卡住了 就我跟一个孕妇 她说肚子一阵一阵疼 按铃没人理",
+   "route": "now"
+  },
+  {
+   "source": "mail",
+   "text": "[供应商] Attached is the revised quotation for Q1. Valid until Jan 31.",
+   "route": "digest"
+  }
+ ]
+}
