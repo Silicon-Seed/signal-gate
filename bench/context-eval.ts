@@ -15,6 +15,7 @@ const { values } = parseArgs({
     fake: { type: 'boolean', default: false },
     budget: { type: 'string', default: '2000' },
     delta: { type: 'string', default: '600' },
+    busy: { type: 'string', default: '0' }, // 插入多少条不相干的待汇总消息，模拟忙碌的一天
   },
 });
 const limits: ContextLimits = { budget: Number(values.budget), deltaLimit: Number(values.delta) };
@@ -46,7 +47,19 @@ function external(list: typeof DEV): typeof DEV {
 }
 
 const set = values.file ? 'blind' : values.heldout ? 'heldout' : 'dev';
-const scenarios: typeof DEV = values.file ? external(JSON.parse(readFileSync(values.file, 'utf8')).scenarios) : values.heldout ? HELDOUT : DEV;
+const base: typeof DEV = values.file ? external(JSON.parse(readFileSync(values.file, 'utf8')).scenarios) : values.heldout ? HELDOUT : DEV;
+// 均匀插在原有事件之间；发送人各不相同，内容与题目无关
+function crowd(list: typeof DEV, count: number): typeof DEV {
+  const topics = ['周刊第 N 期已发布', '积分规则第 N 次更新', '问卷 N 有空填一下', '课程第 N 讲已上线', '版本 N 更新说明'];
+  return list.map((s) => {
+    const times = s.rows.map((r) => r[0]);
+    const extra = Array.from({ length: count }, (_, i): (typeof s.rows)[number] =>
+      [times[Math.floor((i * times.length) / count)], 'notify.mail message', `[订阅号${i + 1}] ${topics[i % topics.length].replace('N', String(i + 1))}`, 'digest']);
+    return { ...s, rows: [...s.rows, ...extra].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)) };
+  });
+}
+const busy = Number(values.busy);
+const scenarios = busy ? crowd(base, busy) : base;
 const records = [];
 const summaries = [];
 for (const strategy of STRATEGIES) {
