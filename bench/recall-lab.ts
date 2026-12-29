@@ -49,7 +49,7 @@ const one = async (e: SignalEvent) => parseRoute(await ask(decisionMessages(e), 
 
 const perItem = (format: string, route: (v: unknown) => unknown): Variant => async (group) => {
   const messages = withSystem(batchMessages(group.map((g) => g.event)), (s) => s.replace(/只输出 JSON，列出.*$/s, format));
-  const found = /\{[\s\S]*\}/.exec(await ask(messages, 600));
+  const found = /\{[\s\S]*\}/.exec(await ask(messages, 100 + 20 * group.length));
   let json: Record<string, unknown> = {};
   try { json = JSON.parse(found?.[0] ?? '{}'); } catch {}
   return group.map((_, i) => route(json[String(i + 1)]) === 'now');
@@ -78,15 +78,17 @@ const VARIANTS: Record<string, Variant> = {
   },
 };
 
-const wanted = process.argv.slice(2);
+// --size=N 每批条数，默认 8
+const SIZE = Number(process.argv.find((a) => a.startsWith('--size='))?.slice(7) ?? 8);
+const wanted = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const all: Record<string, unknown>[] = [];
 for (const [label, variant] of Object.entries(VARIANTS)) {
   if (wanted.length && !wanted.includes(label)) continue;
   tokens = 0;
   let missed = 0, falseAlarm = 0;
   const wrong: string[] = [];
-  for (let i = 0; i < items.length; i += 8) {
-    const group = items.slice(i, i + 8);
+  for (let i = 0; i < items.length; i += SIZE) {
+    const group = items.slice(i, i + SIZE);
     const now = await variant(group);
     group.forEach((g, n) => {
       if (g.urgent && !now[n]) { missed++; wrong.push(`漏 ${g.event.value}`); }
@@ -94,7 +96,7 @@ for (const [label, variant] of Object.entries(VARIANTS)) {
     });
   }
   const urgent = items.filter((x) => x.urgent).length;
-  console.log(JSON.stringify({ model: name, label, missed: `${missed}/${urgent}`, falseAlarm: `${falseAlarm}/${items.length - urgent}`, tokensPerItem: Math.round(tokens / items.length) }));
+  console.log(JSON.stringify({ model: name, label, size: SIZE, missed: `${missed}/${urgent}`, falseAlarm: `${falseAlarm}/${items.length - urgent}`, tokensPerItem: Math.round(tokens / items.length) }));
   all.push({ label, wrong });
 }
 mkdirSync(new URL('out/', import.meta.url), { recursive: true });
