@@ -6,7 +6,7 @@ import { normalize, type SignalEvent } from '../src/event.ts';
 import { OpenAIModel, type Message } from '../src/model.ts';
 
 type Item = { urgent: boolean; event: SignalEvent };
-const pool = ['blind.json', 'blind2.json', 'blind3.json', 'blind4.json'].flatMap((f) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')).messages) as { source: string; text: string; route: string }[];
+const pool = ['blind.json', 'blind2.json', 'blind3.json', 'blind4.json', 'blind5.json'].flatMap((f) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')).messages) as { source: string; text: string; route: string }[];
 const items: Item[] = pool.map((_, i) => pool[(i * 37) % pool.length /* 37 与总数互质 */]).map((m, i) => ({
   urgent: m.route === 'now',
   event: normalize({ id: `r${i}`, source: `notify.${m.source}`, kind: 'message', value: m.text }),
@@ -75,6 +75,8 @@ const VARIANTS: Record<string, Variant> = {
   loss: batch((s) => `${s}\n${LOSS}`),
   'loss-doubt': batch((s) => `${s}\n${LOSS}\n拿不准的放进 now。`),
   doubt: batch((s) => `${s}\n拿不准是 now 还是 digest 时，写 now。`),
+  merged: batch((s) => s.replace(/now=立刻提醒：.*$/m, 'now=立刻提醒（看后果不看语气，半小时内不处理就会）：伤到人或不安全、丢钱丢账号丢东西、让正在等的人干等、错过关门出发作废等时点；')),
+  'short-loss': batch((s) => `${s}\n看后果不看语气：会伤人、丢钱丢号、让人干等或错过时点的是 now。`),
   'two-pass': second(batch(), `下面的信号刚被判为不用立刻提醒，请复查有没有判漏的。${LOSS}没有就返回空。`),
   'loss-two-pass': second(batch((s) => `${s}\n${LOSS}`), `下面的信号刚被判为不用立刻提醒，请复查有没有判漏的。${LOSS}没有就返回空。`),
   'digest-single': async (group) => {
