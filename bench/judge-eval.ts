@@ -189,12 +189,15 @@ if (process.argv.includes('--tune')) {
   process.exit(0);
 }
 
+// --size：每批条数（盲测用来对比 8 和 4）
+const sizeAt = process.argv.indexOf('--size');
+const size = sizeAt >= 0 ? Number(process.argv[sizeAt + 1]) : 8;
 const said = new Map<string, Record<string, boolean>>();
 for (const mode of ['batch', 'single']) {
   const marks: Record<string, boolean> = {};
   if (mode === 'batch') {
-    for (let i = 0; i < items.length; i += 8) {
-      const group = items.slice(i, i + 8);
+    for (let i = 0; i < items.length; i += size) {
+      const group = items.slice(i, i + size);
       const reply = await model.complete({ messages: batchMessages(group.map((x) => x.event)), maxTokens: 300 });
       const parsed = parseBatch(reply.text, group.length);
       group.forEach((x, n) => { marks[x.event.id] = parsed?.now.has(n + 1) ?? false; });
@@ -208,7 +211,7 @@ for (const mode of ['batch', 'single']) {
   said.set(mode, marks);
 }
 
-const summary: Record<string, unknown> = { model: name, set: file ? 'blind' : heldout ? 'heldout' : 'dev' };
+const summary: Record<string, unknown> = { model: name, set: file ? 'blind' : heldout ? 'heldout' : 'dev', size };
 const wrong = [];
 for (const [mode, marks] of said) {
   const missed = items.filter((x) => x.urgent && !marks[x.event.id]);
