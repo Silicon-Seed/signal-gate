@@ -53,7 +53,7 @@ export function batchMessages(events: SignalEvent[], rulesText = '', profile = P
     {
       role: 'system',
       content: `${profile}${rulesText ? `\n用户定的规则：\n${rulesText}` : ''}
-下面是编号的一批信号。只输出 JSON，列出要立刻提醒和要汇总的编号，其余视为忽略：{"now":[],"digest":[]}`,
+下面是编号的一批信号。按编号逐条给结论，每条都要给。只输出 JSON 对象，键是编号，值是 now/digest/log/ignore，例如 {"1":"ignore","2":"now"}`,
     },
     { role: 'user', content: batchList(events) },
   ];
@@ -85,16 +85,27 @@ export function parseRoute(text: string): Route | null {
   return found ? (found[1] as Route) : null;
 }
 
-/** 读不出来返回 null，调用方要当作失败处理，不能当作“全部忽略” */
+/**
+ * 逐条结论。让模型每条都表态，比只让它挑出急的漏得少得多（见 docs/report.md）。
+ * 一条都读不出来返回 null，调用方当作失败处理；个别漏答或答错格式的按汇总算，不能悄悄丢掉。
+ */
 export function parseBatch(text: string, size: number): { now: Set<number>; digest: Set<number> } | null {
   const found = /\{[\s\S]*\}/.exec(text);
   if (!found) return null;
+  let json: Record<string, unknown>;
   try {
-    const json = JSON.parse(found[0]);
-    if (!Array.isArray(json.now) || !Array.isArray(json.digest)) return null;
-    const indexes = (list: unknown[]) => new Set(list.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= size));
-    return { now: indexes(json.now), digest: indexes(json.digest) };
+    json = JSON.parse(found[0]);
   } catch {
     return null;
   }
+  const now = new Set<number>(), digest = new Set<number>();
+  let answered = 0;
+  for (let n = 1; n <= size; n++) {
+    const route = json[String(n)];
+    const known = (ROUTES as readonly unknown[]).includes(route);
+    if (known) answered++;
+    if (route === 'now') now.add(n);
+    else if (route === 'digest' || !known) digest.add(n);
+  }
+  return answered ? { now, digest } : null;
 }

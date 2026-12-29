@@ -333,7 +333,7 @@ export class Agent {
     try {
       let result = null;
       for (let attempt = 0; attempt < 2 && !result; attempt++) {
-        const reply = await this.call(messages, 300, stop.signal);
+        const reply = await this.call(messages, 100 + 20 * batch.length, stop.signal);
         result = parseBatch(reply.text, batch.length);
       }
       if (!result) throw new Error('unreadable reply');

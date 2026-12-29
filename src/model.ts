@@ -38,7 +38,7 @@ export class FakeModel implements Model {
   constructor(speed = 1, answer?: (messages: Message[]) => string) {
     this.speed = speed;
     this.answer = answer ?? ((messages) =>
-      textOf(messages[0]).includes('编号的一批') ? '{"now":[],"digest":[]}' : '{"route":"digest","reason":"假模型"}');
+      textOf(messages[0]).includes('编号的一批') ? '{"1":"digest"}' : '{"route":"digest","reason":"假模型"}');
   }
 
   async complete({ messages, maxTokens, signal }: Request): Promise<Reply> {

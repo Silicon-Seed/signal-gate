@@ -15,11 +15,15 @@ import { scenarios } from '../bench/scenarios.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const msg = (value: string, id = value) => normalize({ id, source: 'notify.im', kind: 'message', value });
+/** 按批里每一行给一个结论 */
+function verdicts(messages: Message[], route: (line: string) => string) {
+  const lines = String(messages[1].content).split('\n').filter((l) => /^\d/.test(l));
+  return JSON.stringify(Object.fromEntries(lines.map((l) => [l.split('.')[0], route(l)])));
+}
 /** 批次里含“急”的判为立刻 */
 const answer = (messages: Message[]) => {
   if (!messages[0].content.includes('编号的一批')) return '好的';
-  const now = messages[1].content.split('\n').filter((l) => l.includes('急')).map((l) => Number(l.split('.')[0]));
-  return JSON.stringify({ now, digest: [] });
+  return verdicts(messages, (l) => (l.includes('急') ? 'now' : 'ignore'));
 };
 
 test('告警和常规读数不调模型，重复只算一次', async () => {
@@ -87,7 +91,9 @@ test('模型答非所问时进汇总，不丢', async () => {
   await agent.drain();
   assert.equal(agent.decisions[0].route, 'digest');
   assert.equal(agent.usage.failedBatches, 1);
-  assert.equal(parseBatch('{"now":[9],"digest":[]}', 2)?.now.size, 0);
+  assert.equal(parseBatch('{"9":"now"}', 2), null, '一条都没答到就算读不出来');
+  const partial = parseBatch('{"1":"now","2":"随便"}', 3)!;
+  assert.deepEqual([[...partial.now], [...partial.digest]], [[1], [2, 3]], '漏答和乱答的进汇总');
 });
 
 test('重启后接着处理没做完的事件', async (t) => {
@@ -232,7 +238,7 @@ test('urgentHints：只认快开始的日程和正在等人的消息，默认关
 /** 批量一律放进汇总；单条复查时带“急”的升为立刻 */
 const lazy = (messages: Message[]) => {
   if (messages[0].content.includes('编号的一批')) {
-    return JSON.stringify({ now: [], digest: messages[1].content.split('\n').filter((l) => /^\d/.test(l)).map((l) => Number(l.split('.')[0])) });
+    return verdicts(messages, () => 'digest');
   }
   if (messages[0].content.includes('"route"')) return JSON.stringify({ route: messages[1].content.includes('急') ? 'now' : 'ignore' });
   return '好的';

@@ -198,7 +198,7 @@ for (const mode of ['batch', 'single']) {
   if (mode === 'batch') {
     for (let i = 0; i < items.length; i += size) {
       const group = items.slice(i, i + size);
-      const reply = await model.complete({ messages: batchMessages(group.map((x) => x.event)), maxTokens: 300 });
+      const reply = await model.complete({ messages: batchMessages(group.map((x) => x.event)), maxTokens: 100 + 20 * group.length });
       const parsed = parseBatch(reply.text, group.length);
       group.forEach((x, n) => { marks[x.event.id] = parsed?.now.has(n + 1) ?? false; });
     }
