@@ -21,6 +21,7 @@ const { values } = parseArgs({
     varied: { type: 'boolean', default: false },
     hints: { type: 'boolean', default: false }, // 只对 ours 有效，见 agent.ts
     recheck: { type: 'boolean', default: false },
+    'batch-size': { type: 'string' }, // 一批最多几条
     wait: { type: 'string' }, // 攒批最多等多少毫秒
     'busy-wait': { type: 'string' }, // 消息密集时最多等多少毫秒
   },
@@ -60,6 +61,7 @@ if (values.model === 'fake') {
 }
 
 const items = scenarios(seed, { varied: values.varied });
+if (values['batch-size'] !== undefined) options.batchSize = Number(values['batch-size']);
 if (values.wait !== undefined) options.batchWaitMs = Number(values.wait);
 if (values['busy-wait'] !== undefined) options.busyWaitMs = Number(values['busy-wait']);
 let run;
@@ -70,9 +72,9 @@ if (values.mode === 'baseline') {
   run = await runOurs(items, model, options, speed);
 }
 
-const summary = { mode: values.mode, off, fixes, varied: values.varied, batchWaitMs: values.mode === 'ours' ? options.batchWaitMs : null, busyWaitMs: values.mode === 'ours' ? options.busyWaitMs : null, model: model.name, concurrency, speed, seed, ...score(run.results, run.usage) };
+const summary = { mode: values.mode, off, fixes, varied: values.varied, batchWaitMs: values.mode === 'ours' ? options.batchWaitMs : null, busyWaitMs: values.mode === 'ours' ? options.busyWaitMs : null, batchSize: values.mode === 'ours' ? options.batchSize : null, model: model.name, concurrency, speed, seed, ...score(run.results, run.usage) };
 mkdirSync(new URL('out/', import.meta.url), { recursive: true });
-const tag = [values.mode, ...off.map((o) => `no-${o}`), ...fixes, ...(values.varied ? ['varied'] : []), `w${options.batchWaitMs}`, `b${options.busyWaitMs}`, `s${seed}`, `c${concurrency}`, model.name].join('-').replace(/[^\w.-]/g, '_');
+const tag = [values.mode, ...off.map((o) => `no-${o}`), ...fixes, ...(values.varied ? ['varied'] : []), `w${options.batchWaitMs}`, `n${options.batchSize}`, `b${options.busyWaitMs}`, `s${seed}`, `c${concurrency}`, model.name].join('-').replace(/[^\w.-]/g, '_');
 const file = new URL(`out/${tag}-${Date.now()}.json`, import.meta.url);
 writeFileSync(file, JSON.stringify({ summary, results: run.results }, null, 2));
 // 假模型不做判断，打印它的漏报和延迟只会让人误会，所以只报流程本身的数
