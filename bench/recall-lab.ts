@@ -47,6 +47,14 @@ const second = (first: Variant, prompt: string): Variant => async (group) => {
 };
 const one = async (e: SignalEvent) => parseRoute(await ask(decisionMessages(e), 100)) === 'now';
 
+const perItem = (format: string, route: (v: unknown) => unknown): Variant => async (group) => {
+  const messages = withSystem(batchMessages(group.map((g) => g.event)), (s) => s.replace(/只输出 JSON，列出.*$/s, format));
+  const found = /\{[\s\S]*\}/.exec(await ask(messages, 600));
+  let json: Record<string, unknown> = {};
+  try { json = JSON.parse(found?.[0] ?? '{}'); } catch {}
+  return group.map((_, i) => route(json[String(i + 1)]) === 'now');
+};
+
 const VARIANTS: Record<string, Variant> = {
   single: async (group) => { const out = []; for (const g of group) out.push(await one(g.event)); return out; },
   now: batch(),
@@ -60,6 +68,9 @@ const VARIANTS: Record<string, Variant> = {
     for (const [i, g] of group.entries()) out.push(p?.now.has(i + 1) ? true : p?.digest.has(i + 1) ? await one(g.event) : false);
     return out;
   },
+  'per-item': perItem('按编号逐条给结论，每条都要给。只输出 JSON 对象，键是编号，值是 now/digest/log/ignore，例如 {"1":"ignore","2":"now"}', (v) => v),
+  'per-item-why': perItem('按编号逐条处理，每条都要给：先用不超过8个字写出半小时不处理的后果（没有写无），再给结论 now/digest/log/ignore。只输出 JSON 对象，例如 {"1":["无","ignore"],"2":["赶不上车","now"]}', (v) => (Array.isArray(v) ? v[1] : v)),
+  'loss-per-item-why': perItem(`${LOSS}\n按编号逐条处理，每条都要给：先用不超过8个字写出半小时不处理的后果（没有写无），再给结论 now/digest/log/ignore。只输出 JSON 对象，例如 {"1":["无","ignore"],"2":["赶不上车","now"]}`, (v) => (Array.isArray(v) ? v[1] : v)),
   mini: async (group) => {
     const out = [];
     for (const g of group) out.push(/是/.test(await ask([{ role: 'system', content: `${LOSS}用户是上班族。这条要立刻提醒吗？只答是或否。` }, { role: 'user', content: String(g.event.value) }], 4)));
