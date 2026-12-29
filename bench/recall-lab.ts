@@ -85,6 +85,11 @@ const VARIANTS: Record<string, Variant> = {
   'all-now-first': partition('把每个编号恰好放进一类，一个都不能漏。只输出 JSON：{"now":[],"digest":[],"ignore":[]}'),
   'all-now-last': partition('把每个编号恰好放进一类，一个都不能漏。只输出 JSON：{"ignore":[],"digest":[],"now":[]}'),
   letters: codes('按编号逐条给结论，每条都要给。n=立刻提醒，d=晚点汇总，x=忽略或只记录。只输出 JSON，例如 {"1":"x","2":"n"}'),
+  lines: async (group) => {
+    const text = await ask(reformat(group, '按编号逐条给结论，每条都要给。每条一行，写成“编号 结论”，结论是 now/digest/log/ignore，不要别的内容。例如：\n1 ignore\n2 now'), 100 + 12 * group.length);
+    const now = new Set([...text.matchAll(/^\s*(\d+)\D{0,3}?(now|digest|log|ignore)/gm)].filter((m) => m[2] === 'now').map((m) => Number(m[1])));
+    return group.map((_, i) => now.has(i + 1));
+  },
   mini: async (group) => {
     const out = [];
     for (const g of group) out.push(/是/.test(await ask([{ role: 'system', content: `${LOSS}用户是上班族。这条要立刻提醒吗？只答是或否。` }, { role: 'user', content: String(g.event.value) }], 4)));
