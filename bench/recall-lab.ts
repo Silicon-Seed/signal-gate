@@ -15,8 +15,10 @@ const items: Item[] = pool.map((_, i) => pool[(i * 37) % pool.length]).map((m, i
 const name = process.env.MODEL_NAME!;
 const model = new OpenAIModel(process.env.MODEL_BASE_URL || 'http://127.0.0.1:8000/v1', name, process.env.MODEL_API_KEY);
 let tokens = 0;
+let shown = 0;
 const ask = async (messages: Message[], maxTokens = 300) => {
   const r = await model.complete({ messages, maxTokens });
+  if (process.env.SHOW && shown++ < 1) console.log(JSON.stringify({ label: 'sample', completionTokens: r.completionTokens, items: String(messages[1].content).split('\n').filter((l) => /^\d/.test(l)).length, reply: r.text.slice(0, 160) }));
   tokens += r.promptTokens + r.completionTokens;
   return r.text;
 };
@@ -90,6 +92,7 @@ const VARIANTS: Record<string, Variant> = {
     const now = new Set([...text.matchAll(/^\s*(\d+)\D{0,3}?(now|digest|log|ignore)/gm)].filter((m) => m[2] === 'now').map((m) => Number(m[1])));
     return group.map((_, i) => now.has(i + 1));
   },
+  compact: perItem('按编号逐条给结论，每条都要给。只输出 JSON 对象，键是编号，值是 now/digest/log/ignore，写成一行、不要空格，例如 {"1":"ignore","2":"now"}', (v) => v),
   mini: async (group) => {
     const out = [];
     for (const g of group) out.push(/是/.test(await ask([{ role: 'system', content: `${LOSS}用户是上班族。这条要立刻提醒吗？只答是或否。` }, { role: 'user', content: String(g.event.value) }], 4)));
