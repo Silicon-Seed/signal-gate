@@ -1,6 +1,6 @@
 // 提示词和结果解析。对照组与我们的程序用同一份背景信息，比较才公平。
 import type { SignalEvent } from './event.ts';
-import type { Message } from './model.ts';
+import { nowOdds, type Message, type Step } from './model.ts';
 
 export const ROUTES = ['now', 'digest', 'log', 'ignore'] as const;
 export type Route = (typeof ROUTES)[number];
@@ -118,6 +118,19 @@ export function parseBatch(text: string, size: number): { now: Set<number>; dige
     else if (route === 'digest' || !route) digest.add(n);
   }
   return answered ? { now, digest, unanswered } : null;
+}
+
+/**
+ * 模型给 now 的把握超过多少就提醒。0.5 等于照它写的结论办。
+ * 只有 9B 调低（开发题上漏报少一半多，误打扰多约一倍）；35B 试过，不划算。见 docs/report.md。
+ */
+export const nowThreshold = (model: string): number => (/Qwen3\.5-9B/i.test(model) ? 0.135 : 0.5);
+
+/** 要马上提醒的编号：模型写了 now 的，加上给 now 的把握过了门槛的 */
+export function nowSet(text: string, steps: Step[], size: number, threshold: number): Set<number> {
+  const now = parseBatch(text, size)?.now ?? new Set<number>();
+  if (threshold < 0.5) for (const [n, p] of nowOdds(steps)) if (n >= 1 && n <= size && p >= threshold) now.add(n);
+  return now;
 }
 
 /** 结论写完就停笔，免得模型在后面接着解释、白花 Token */

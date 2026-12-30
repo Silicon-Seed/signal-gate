@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { normalize } from '../src/event.ts';
 import { Store } from '../src/store.ts';
 import { FakeModel } from '../src/model.ts';
-import { batchList, parseRoute } from '../src/decide.ts';
+import { nowSet, batchList, parseRoute } from '../src/decide.ts';
 import { scenarios } from '../bench/scenarios.ts';
 import { runBaseline, usageOf } from '../bench/baseline.ts';
 import { score } from '../bench/score.ts';
@@ -80,4 +80,12 @@ test('基线：每一项正好调用一次模型', async () => {
 test('同一发送人连着三条以上，名字只写一次', () => {
   const list = batchList(['[群] 甲', '[群] 乙', '[群] 丙', '[房东] 漏水了'].map((value, i) => normalize({ id: `b${i}`, source: 'notify.im', kind: 'message', value })));
   assert.equal(list, '【notify.im message｜[群]】\n1. 甲\n2. 乙\n3. 丙\n【notify.im message】\n4. [房东] 漏水了');
+});
+
+test('给 now 的把握过了门槛也提醒；门槛 0.5 时只看结论', () => {
+  const step = (token: string, p = 1) => ({ token, top: [{ token: 'now', logprob: Math.log(p) }] });
+  const steps = [step('{"'), step('1'), step('":"'), step('digest', 0.3), step('","'), step('2'), step('":"'), step('digest', 0.05)];
+  const text = '{"1":"digest","2":"digest"}';
+  assert.deepEqual([...nowSet(text, steps, 2, 0.135)], [1]);
+  assert.deepEqual([...nowSet(text, steps, 2, 0.5)], []);
 });

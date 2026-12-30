@@ -1,8 +1,8 @@
 // 事件先本地过滤，剩下的攒批交给模型；聊天永远优先。
 import { createContext, threadOf, type ContextBuilder, type Strategy } from './context.ts';
-import { BATCH_STOP, batchMessages, chatMessages, decisionMessages, describe, digestMessages, imageMessages, parseBatch, parseRoute, PROFILE, type Route } from './decide.ts';
+import { BATCH_STOP, batchMessages, nowSet, nowThreshold, chatMessages, decisionMessages, describe, digestMessages, imageMessages, parseBatch, parseRoute, PROFILE, type Route } from './decide.ts';
 import type { SignalEvent } from './event.ts';
-import { textOf, type Message, type Model, type Reply } from './model.ts';
+import { textOf, type Message, type Model, type Reply, type Step } from './model.ts';
 import { looksLikeRule, parseDrafts, ruleMessages } from './nlrules.ts';
 import { inQuietHours, isAlarm, isRoutine, isUrgentHint, needsRecheck, parseCommand, Rules, type Command } from './rules.ts';
 import type { Store } from './store.ts';
@@ -329,7 +329,7 @@ export class Agent {
     }
   }
 
-  private async call(messages: Message[], maxTokens: number, signal?: AbortSignal, extra: { stop?: string[]; onText?: (soFar: string) => void } = {}): Promise<Reply> {
+  private async call(messages: Message[], maxTokens: number, signal?: AbortSignal, extra: { stop?: string[]; onText?: (soFar: string, steps: Step[]) => void; odds?: boolean } = {}): Promise<Reply> {
     const reply = await this.model.complete({ messages, maxTokens, signal, ...extra });
     this.usage.calls++;
     this.usage.promptTokens += reply.promptTokens;
@@ -349,8 +349,9 @@ export class Agent {
       : batchMessages(batch.map((w) => w.event), this.rules.asText(), this.options.profile);
     // 急的一写出来就提醒，不等整批写完；这些条之后不再重判
     const told = new Set<number>();
-    const tell = (soFar: string) => {
-      for (const n of parseBatch(soFar, batch.length)?.now ?? []) {
+    const threshold = nowThreshold(this.model.name);
+    const tell = (soFar: string, steps: Step[]) => {
+      for (const n of nowSet(soFar, steps, batch.length, threshold)) {
         if (told.has(n)) continue;
         told.add(n);
         this.decide(batch[n - 1], 'now', '模型判断要立刻处理');
@@ -358,7 +359,7 @@ export class Agent {
     };
     const untold = () => batch.filter((_, i) => !told.has(i + 1));
     try {
-      const reply = await this.call(messages, 100 + 20 * batch.length, stop.signal, alone ? {} : { stop: BATCH_STOP, onText: tell });
+      const reply = await this.call(messages, 100 + 20 * batch.length, stop.signal, alone ? {} : { stop: BATCH_STOP, onText: tell, odds: threshold < 0.5 });
       const route = alone ? parseRoute(reply.text) : null;
       const result = alone
         ? route && { now: new Set(route === 'now' ? [1] : []), digest: new Set(route === 'digest' ? [1] : []), unanswered: new Set<number>() }

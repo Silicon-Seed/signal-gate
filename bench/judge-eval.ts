@@ -3,7 +3,7 @@
 // 回放里的急事措辞直白，这里换成“急但不明说”和“看着急其实不急”。标准答案在看到模型输出之前写好。
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Agent } from '../src/agent.ts';
-import { BATCH_STOP, batchMessages, decisionMessages, parseBatch, parseRoute } from '../src/decide.ts';
+import { BATCH_STOP, nowSet, nowThreshold, batchMessages, decisionMessages, parseBatch, parseRoute } from '../src/decide.ts';
 import { normalize, type SignalEvent } from '../src/event.ts';
 import { OpenAIModel } from '../src/model.ts';
 
@@ -199,11 +199,11 @@ for (const mode of ['batch', 'single']) {
   if (mode === 'batch') {
     for (let i = 0; i < items.length; i += size) {
       const group = items.slice(i, i + size);
-      const reply = await model.complete({ messages: batchMessages(group.map((x) => x.event)), maxTokens: 100 + 20 * group.length, stop: BATCH_STOP });
+      const reply = await model.complete({ messages: batchMessages(group.map((x) => x.event)), maxTokens: 100 + 20 * group.length, stop: BATCH_STOP, odds: nowThreshold(model.name) < 0.5 });
       const parsed = parseBatch(reply.text, group.length);
       // 和程序一样：读不出或漏答的单条补判
       for (const [n, x] of group.entries()) {
-        if (parsed && !parsed.unanswered.has(n + 1)) marks[x.event.id] = parsed.now.has(n + 1);
+        if (parsed && !parsed.unanswered.has(n + 1)) marks[x.event.id] = nowSet(reply.text, reply.steps ?? [], group.length, nowThreshold(model.name)).has(n + 1);
         else {
           fallbacks++;
           marks[x.event.id] = parseRoute((await model.complete({ messages: decisionMessages(x.event), maxTokens: 100 })).text) === 'now';
