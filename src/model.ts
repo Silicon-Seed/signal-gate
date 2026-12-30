@@ -11,11 +11,35 @@ export function textOf(m: Message): string {
   return typeof m.content === 'string' ? m.content : m.content.map((p) => (p.type === 'text' ? p.text : '')).join('');
 }
 
+/** 生成的每一步：写下的字，和当时各候选字的对数概率 */
+export interface Step {
+  token: string;
+  top: { token: string; logprob: number }[];
+}
+
+/**
+ * 逐条结论里，每个编号给 now 的概率。
+ * 找到 "编号":" 之后的第一步，看候选字里 now 占多少。
+ */
+export function nowOdds(steps: Step[]): Map<number, number> {
+  const odds = new Map<number, number>();
+  let text = '';
+  for (const { token, top } of steps) {
+    const at = /"(\d+)"\s*:\s*"$/.exec(text);
+    if (at && !odds.has(Number(at[1]))) {
+      odds.set(Number(at[1]), top.reduce((p, c) => p + (c.token === 'now' ? Math.exp(c.logprob) : 0), 0));
+    }
+    text += token;
+  }
+  return odds;
+}
+
 export interface Request {
   messages: Message[];
   maxTokens: number;
   stop?: string[]; // 写到这些字就停笔
-  onText?: (soFar: string) => void; // 边生成边读
+  onText?: (soFar: string, steps: Step[]) => void; // 边生成边读
+  odds?: boolean; // 要每一步各个字的概率
   signal?: AbortSignal;
 }
 
@@ -25,6 +49,7 @@ export interface Reply {
   completionTokens: number;
   firstTokenMs: number;
   totalMs: number;
+  steps?: Step[];
 }
 
 export interface Model {
@@ -50,7 +75,7 @@ export class FakeModel implements Model {
     await sleep((200 + promptTokens) / this.speed, signal);
     const firstTokenMs = performance.now() - started;
     const text = this.answer(messages);
-    onText?.(text);
+    onText?.(text, []);
     await sleep((completionTokens * 25) / this.speed, signal);
     return {
       text,
@@ -87,8 +112,9 @@ export class OpenAIModel implements Model {
     this.apiKey = apiKey;
   }
 
-  async complete({ messages, maxTokens, signal, stop, onText }: Request): Promise<Reply> {
+  async complete({ messages, maxTokens, signal, stop, onText, odds }: Request): Promise<Reply> {
     const started = performance.now();
+    const steps: Step[] = [];
     const res = await fetch(`${this.baseUrl}/chat/completions`, {
       method: 'POST',
       signal,
@@ -101,6 +127,7 @@ export class OpenAIModel implements Model {
         messages,
         max_tokens: maxTokens,
         ...(stop ? { stop } : {}),
+        ...(odds ? { logprobs: true, top_logprobs: 5 } : {}),
         temperature: 0,
         stream: true,
         stream_options: { include_usage: true },
@@ -127,13 +154,15 @@ export class OpenAIModel implements Model {
         const piece: string = delta?.content ?? '';
         if ((piece || delta?.reasoning_content) && !firstTokenMs) firstTokenMs = performance.now() - started;
         text += piece;
-        if (piece) onText?.(text);
+        for (const c of json.choices?.[0]?.logprobs?.content ?? []) steps.push({ token: c.token, top: c.top_logprobs ?? [] });
+        if (piece) onText?.(text, steps);
       }
     }
     // 没有用量就停下来，不能拿估算数冒充实测
     if (!usage) throw new Error('model returned no token usage');
     return {
       text,
+      ...(odds ? { steps } : {}),
       promptTokens: usage.prompt_tokens,
       completionTokens: usage.completion_tokens,
       firstTokenMs: firstTokenMs || performance.now() - started,
