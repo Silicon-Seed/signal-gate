@@ -13,6 +13,5 @@
 | 人体感应固件 WiFi 上报 | 同上，串口链路已跑通 | 电脑端经网络收到事件 |
 | 真板（ESP32-C3、HC-SR501、HX711） | 烧录后 `node src/cli.ts --serial /dev/cu.xxx` | 事件进入系统，无误触发风暴 |
 | Linger 接入 | 见 `../integrations/linger/README.md`，目前只有模拟测试 | 在 Linger 里实际触发提醒 |
-| 加概率门槛后的拆解实验 | 按报告“各部分的作用”重跑（`--off dedupe/batch/triage/priority`） | 结论与加门槛前一致 |
 
 已经能直接跑的检查：`npm test`（单元测试）、`npm run story`（演示）。
